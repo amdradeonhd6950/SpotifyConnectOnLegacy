@@ -1,0 +1,139 @@
+# Spotify Connect on Legacy
+
+구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
+
+> **0.13 Beta.** Android 4.0(API 14) 이상을 대상으로 하지만, 기기별 커널·오디오 드라이버·네트워크 차이가 커서 모든 모델에서의 동작을 보장하지 않습니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+
+## 기능
+
+- Spotify Connect 기기로 표시할 이름 설정
+- Spotify Soloist API 키 직접 입력, 카메라 QR 스캔 및 앱 내 저장
+- Soloist 재생 상태, 곡 정보, 앨범 아트, 기본 재생 제어 표시
+- Soloist의 PulseAudio 출력을 PCM FIFO를 거쳐 Android `AudioTrack`으로 전달
+- 알림의 앨범아트, 곡 정보와 재생 제어, 앱의 재생 시간 및 다음 곡 표시
+- 가로와 세로 도킹 모드, 비주얼라이저 전용 전체화면 및 배경·패널 투명도
+- Afterimage, WMP 8 계열, WMP 9 Alchemy와 Rhythm and Waves, WMP 10 Energy Bliss
+- Sony Visualizer 원본 테마 7개와 Random
+- 10초 OpenGL 벤치마크, 최대 FPS 설정 및 실시간 FPS 표시
+- 60 Hz~12 kHz 9밴드 이퀄라이저와 재연결 시 이전 Spotify Connect 음량 복원
+- 네트워크 복구 후 저장된 Spotify 세션을 다시 연결하고, 같은 곡의 반복 재생 로그를 줄임
+- 지정 시각 또는 지정한 분 수 뒤에 재생과 리시버를 중지하는 종료 타이머
+- Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
+- ARM32 전용과 ARM32/ARM64 통합 빌드 제공
+
+## 0.13 Beta 변경 사항
+
+- Android 4.0.3의 Energy Bliss 렌더링과 도킹 설정 UI를 수정했습니다.
+- Soloist 실행 파일은 사용자가 Spotify에서 받아 로컬 빌드에 추가합니다.
+
+## 0.12 Beta 변경 사항
+
+- Android 4.0에서 현재 곡, 다음 곡 및 재생 알림의 앨범아트 HTTPS 연결 호환성을 개선했습니다.
+- 구형 Android 커널에서 지원하지 않는 `memfd`를 사용하지 않고 PulseAudio 소켓으로 오디오를 전달합니다.
+
+## 0.11 Beta 변경 사항
+
+- 기기 설정에서 카메라로 Spotify Soloist API 키 QR 코드를 읽어 입력할 수 있습니다.
+
+## 0.10 Beta 변경 사항
+
+- Android 4.0.3에서 Alpine 런타임 압축을 시작할 때 발생하던 TAR 문자셋 초기화 오류를 수정했습니다.
+- Rhythm and Waves를 추가하고 주파수 막대의 반응을 조정했습니다. Energy Bliss는 디스플레이 해상도에 맞춰 렌더링합니다.
+- Sony Visualizer에 Gate, Balloon, Glow, Animal, Albums, Graffiti, Ink와 Random을 추가했습니다.
+
+## Soloist 다운로드 및 개인용 APK 빌드
+
+이 저장소의 기본 APK 빌드에는 Spotify Soloist 실행 파일이 빠져 있습니다. 리시버를 사용하려면 본인 PC에서 다음 순서로 빌드하세요.
+
+1. Git LFS를 설치한 뒤 저장소를 복제하고 프로젝트 루트에서 `git lfs pull`을 실행합니다. Android Studio에서 프로젝트를 한 번 열어 SDK를 설정합니다.
+2. [Spotify 공식 Soloist 다운로드 페이지](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates)에서 기기에 맞는 **Linux** 압축 파일을 받습니다.
+3. 압축을 풀고 실행 파일 `soloist`를 아래와 같이 이름을 바꿔 프로젝트 루트의 `local-soloist/` 폴더에 넣습니다. 압축에 동봉된 라이선스 안내도 내려받은 원본과 함께 보관하세요.
+
+| APK | Spotify 다운로드 | 프로젝트 내 파일 위치 |
+| --- | --- | --- |
+| Legacy32 · 갤럭시 S2 등 ARMv7 | `soloist_release_arm32.tar.gz` | `local-soloist/soloist-arm32` |
+| Universal · ARM32에서 실행 | `soloist_release_arm32.tar.gz` | `local-soloist/soloist-arm32` |
+| Universal · ARM64에서 실행 | `soloist_release_arm64.tar.gz` | `local-soloist/soloist-arm64` |
+
+4. 프로젝트 루트의 PowerShell에서 원하는 APK를 만듭니다. Universal을 두 ABI에서 쓰려면 두 실행 파일을 모두 준비하세요.
+
+```powershell
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleLegacy32Debug
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleUniversalDebug
+```
+
+결과는 `app/build/outputs/apk/legacy32/debug/app-legacy32-debug.apk` 또는 `app/build/outputs/apk/universal/debug/app-universal-debug.apk`입니다. 개인용 APK와 `local-soloist/`의 파일은 재배포하지 마세요.
+
+## 도킹 모드
+
+점 세 개 메뉴에서 **전체화면**, **비주얼라이저만 보기**, **그래픽 성능 확인**을 선택할 수 있습니다. 전체화면에서는 앨범아트 또는 비주얼라이저를 길게 눌러 옵션을 엽니다. 뒤로 버튼을 두 번 누르면 전체화면을 종료합니다.
+
+그래픽 성능 확인은 640 × 360 OpenGL ES 2.0 테스트를 약 10초 동안 실행해 기본, 균형, 고성능 등급을 선택합니다. **비주얼라이저 설정**에서 최대 FPS와 실시간 FPS 표시를 설정할 수 있습니다. 최대 120 FPS 설정은 화면 주사율과 기기 성능에 따라 달라집니다.
+
+WMP 비주얼라이저 일부는 [공개 역공학 포트](https://github.com/ryancircelli/wmp-legacy-visualizers)에서 가져왔습니다.
+
+Sony의 원본 렌더러는 ARM32용입니다. Universal이 ARM64로 실행되면, 32비트 앱을 지원하는 기기에서 같은 키로 서명된 Legacy32를 함께 설치한 뒤 **도킹 배경 → Sony Visualizer**를 선택합니다. Legacy32에서 리시버를 따로 시작할 필요는 없습니다. Android 7 이상에서는 앱에 포함한 호환 그래픽 라이브러리를 사용합니다. ARM64 전용 기기의 Sony 렌더링은 별도 이식이 필요합니다.
+
+## 기기 및 빌드 변형
+
+앱의 `minSdk`는 14(Android 4.0)이며 지원 ABI는 ARMv7/ARM32와 ARM64입니다. x86 기기는 지원하지 않습니다.
+
+| 변형 | ABI | 용도 |
+| --- | --- | --- |
+| `legacy32` | ARMv7 (`armeabi-v7a`) | ARM32로 전체 런타임을 실행해야 하는 구형 기기 |
+| `universal` | ARMv7 및 ARM64 | 두 ARM ABI를 포함하는 일반 설치 |
+
+ARM64 기기에서 앱과 네이티브 런타임을 모두 32비트로 실행하려면 `legacy32` 빌드를 사용하세요. 이 변형은 별도 application ID를 사용하므로 `universal` 앱과 나란히 설치할 수 있습니다.
+
+Android 4.0부터 9까지의 여러 기기를 목표로 개발 중입니다. 실제 호환성은 기기와 펌웨어에 따라 달라질 수 있습니다.
+
+## 시작하기
+
+1. 위 절차로 만든 개인용 APK를 기기에 설치합니다.
+2. 앱에서 Spotify Connect 표시 이름을 정합니다.
+3. [Spotify Soloist API Key 페이지](https://developer.spotify.com/dashboard/soloist)에서 본인의 키를 발급해 직접 입력하거나 **QR 코드로 API 키 입력**을 누릅니다. 일반 Spotify Web API 앱의 Client ID나 Client Secret과는 다른 키입니다.
+4. **Soloist 리시버 시작**을 누릅니다.
+5. 같은 네트워크의 Spotify 앱에서 기기 선택을 열고 설정한 리시버 이름을 선택합니다.
+
+Soloist 키 발급에는 Premium 계정이 필요합니다. 키는 비밀번호처럼 취급하고 공개 이슈, 스크린샷, 로그에 올리지 마세요. Spotify의 [Soloist 문서](https://developer.spotify.com/documentation/soloist)를 참고하세요.
+
+### API 키 스캔 및 저장
+
+키 텍스트 한 줄을 다른 화면의 QR 코드에 담고 **기기 설정 → QR 코드로 API 키 입력**에서 비춥니다. 키가 입력칸에 채워지면 **Soloist 리시버 시작**을 눌러 저장합니다. QR 코드는 기기에서 읽고 카메라 프레임을 저장하지 않습니다. API 키가 담긴 QR 코드도 비밀번호처럼 취급하세요.
+
+Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 저장합니다. 그보다 오래된 Android에서는 앱 전용 내부 저장소에 저장합니다. 앱 로그에는 키를 기록하지 않습니다.
+
+## 종료 타이머
+
+리시버를 시작한 뒤 **⋮ → 종료 타이머**에서 **지정 시각까지** 또는 **몇 분 후에 종료**를 선택합니다. 오늘 이미 지난 시각을 선택하면 다음 날로 예약됩니다. 같은 메뉴에서 예약 확인과 취소가 가능합니다.
+
+예약이 끝나면 음악을 일시정지하고 리시버를 종료합니다. 도킹 모드에서도 이후에는 휴대폰의 화면 자동 꺼짐 설정이 적용됩니다.
+
+## 오디오 및 알려진 제한
+
+오디오 경로는 다음과 같습니다.
+
+`Spotify Soloist → PulseAudio pipe sink → PCM FIFO → Android AudioTrack`
+
+현재 출력 형식은 44.1 kHz, 스테레오, 16-bit PCM입니다. Android 오디오 믹서를 거치므로 bit-perfect 또는 무손실 출력을 보장하지 않습니다. 구형 CPU에서는 초기 실행과 재생 응답이 느릴 수 있습니다.
+
+문제가 발생하면 앱의 **로그 보기**에서 진단 로그를 확인할 수 있습니다. 로그를 공유하기 전에 API 키나 계정 정보가 포함되지 않았는지 확인하세요.
+
+## 빌드
+
+오프라인 Linux 런타임 패키지는 Git LFS로 추적합니다. 아래 명령은 Soloist 실행 파일을 포함하지 않는 기본 빌드를 만듭니다. 재생에 사용할 개인용 빌드에는 위의 `-PincludeLocalSoloist=true` 옵션을 사용하세요.
+
+Android Studio에서 프로젝트를 열거나 프로젝트 루트에서 Gradle wrapper를 실행합니다.
+
+```powershell
+.\gradlew.bat :app:assembleUniversalDebug
+.\gradlew.bat :app:assembleLegacy32Debug
+.\gradlew.bat :app:assembleUniversalRelease :app:assembleLegacy32Release
+```
+
+- `assembleUniversalDebug`: ARM32와 ARM64 통합 디버그 APK
+- `assembleLegacy32Debug`: ARM32 전용 디버그 APK
+
+## Spotify Soloist 및 상표 안내
+
+이 프로젝트는 Spotify와 제휴하거나 Spotify의 승인을 받은 앱이 아닙니다. Spotify Soloist는 Spotify의 소프트웨어이며, 사용 및 배포에는 Spotify의 현재 약관과 [공식 배포 안내](https://developer.spotify.com/documentation/soloist)가 적용됩니다. APK나 Soloist 바이너리를 배포하기 전에 해당 안내를 확인하세요.

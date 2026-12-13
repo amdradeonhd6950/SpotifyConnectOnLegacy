@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission
+        android:name="com.example.spotifyconnectonlegacy.permission.RENDER_SONY"
+        android:protectionLevel="signature" />
+
+    <queries>
+        <package android:name="com.example.spotifyconnectonlegacy" />
+    </queries>
+
+    <application>
+        <service
+            android:name="com.example.spotifyconnectonlegacy.SonyRenderService"
+            android:exported="true"
+            android:permission="com.example.spotifyconnectonlegacy.permission.RENDER_SONY"
+            android:process=":sony_renderer" />
+    </application>
+</manifest>

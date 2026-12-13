@@ -1,0 +1,35 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+/_local_backups/
+.externalNativeBuild
+.cxx
+local.properties
+
+# Project exclude paths
+/buildSrc/build/
+/buildSrc/build/classes/java/main/
+
+# Generated Android packages and downloaded/offline runtime archives are build
+# artifacts.  Keep their source descriptors in Git, but distribute APKs outside
+# the repository so GitHub's object-size limit is never exceeded.
+*.apk
+*.aab
+*.apks
+app/**/release/
+app/**/debug/
+backup_before_*/app/release/
+backup_before_*/build_outputs/
+backup_before_*/generated_runtime_assets/
+
+/local-soloist/
+/app/build/

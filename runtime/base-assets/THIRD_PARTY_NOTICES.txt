@@ -1,0 +1,58 @@
+Runtime and TLS components bundled with Spotify Connect on Legacy
+
+go-librespot ARMv7 sidecar
+- Version: streborn v1.9.2 release, SHA-256 afbb0134cd2edf2b8f3ac704233e73e6cd2215a2fa84135f70b8fbae0e165b5c
+- License: GNU GPL version 3.0
+- Source: https://github.com/JRpersonal/go-librespot
+- Binary release and corresponding source project: https://github.com/JRpersonal/streborn/releases/tag/v1.9.2
+
+PRoot ARMv7 static runtime
+- Version: 5.5.0, SHA-256 508447dcb65904e383854c21414f70d153a6873b28b0cf53e7eb1d0672aefca2
+- License: GNU GPL version 2.0
+- Source: https://github.com/upleung/proot-releases (synced from https://github.com/proot-me/proot)
+- License text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+Alpine Linux ARMv7 minirootfs
+- Version: 3.24.3, SHA-256 dc1ddfaf03ede4be79ad7475490f6b7859dbcbbbbb85150aa1ee013b4bc2f0c1
+- The bundled BusyBox build includes its TLS client and Alpine OpenSSL 3 libraries.
+- Source and package licenses: https://alpinelinux.org/about/
+- Package sources: https://git.alpinelinux.org/aports/
+
+Mozilla CA certificate bundle
+- Source: https://curl.se/ca/cacert.pem
+- License: Mozilla Public License 2.0
+- Bundle checksum: SHA-256 427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285
+- License text: https://www.mozilla.org/en-US/MPL/2.0/
+
+go-librespot ARM64 musl sidecar
+- Build: official Alpine container, master snapshot at commit d13ec6576b9071db5157d641333da3d0477bdf97
+- Binary SHA-256: 6af5e1416cf47df4b156d77e438feb652ec7cc42810f41788f399a530a2abe61
+- License: GNU GPL version 3.0
+- Source: https://github.com/devgianlu/go-librespot/tree/d13ec6576b9071db5157d641333da3d0477bdf97
+- Container manifest: ghcr.io/devgianlu/go-librespot, sha256:f37ce82dade7a8a15219d0fa32cbdf4150ba8a6c2166e2f9f2b12955a33b1c64
+
+PRoot ARM64 static runtime (Android 4.0–9 compatibility path)
+- Version: 5.5.0, SHA-256 5792fc6b39f05ea99708f3acfc0d5f92e9433fc2b2923db95d58ba0b7049a829
+- License: GNU GPL version 2.0
+- Source: https://github.com/upleung/proot-releases (synced from https://github.com/proot-me/proot)
+- License text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+PRoot ARM64 Android runtime and loader (Android 8.0+)
+- Version: Termux PRoot 5.1.107.102, release 2026.11.26-1
+- PRoot SHA-256: 829063030a5aee9cbfaf144fe4f5411fbf7dfa00b193ab0dd4d27d154cb5a2bc
+- Loader SHA-256: 2ab748a4c576d8befaccba9de1f92179659106d2c77105c1286d33f358143298
+- PRoot and loader license: GNU GPL version 2.0 or later
+- Statically linked libtalloc: GNU LGPL version 3.0 or later
+- Android build source and release: https://github.com/sorsama/dsh-mobile-runtime
+- Upstream source: https://github.com/termux/proot/tree/52d65a4dc140ca554d241a1438ddd4f6b00c9813
+- Termux PRoot license text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+- libtalloc license text: https://www.gnu.org/licenses/lgpl-3.0.txt
+
+Alpine Linux ARM64 runtime
+- Version: 3.23.8
+- Base layer SHA-256: 0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de
+- Runtime layer SHA-256: 12a77fba643a3efdb42098294b2a076bc9851470a41c0022f42f079c425e5a7c
+- Source and package licenses: https://alpinelinux.org/about/
+- Package sources and license metadata are included in /lib/apk/db/installed; sources: https://git.alpinelinux.org/aports/
+
+The Go Connect engine uses its own TLS implementation inside the bundled Linux binaries. The refreshed CA bundle is installed in each Alpine runtime. Album art is downloaded through Alpine BusyBox TLS and delivered to the UI from app-private storage, so old Android TLS support is not used for image requests.

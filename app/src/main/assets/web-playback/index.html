@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spotify Web Playback SDK 시험</title>
+<style>
+body{margin:0;padding:20px;background:#121212;color:#fff;font:16px sans-serif}
+input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border:0;border-radius:24px}
+button{background:#1ed760;font-weight:bold}
+#state{white-space:pre-wrap;color:#ddd}
+</style>
+</head>
+<body>
+<h2>Web Playback SDK 호환성 시험</h2>
+<p>Spotify Premium 계정의 유효한 OAuth access token을 입력하세요. 토큰은 이 화면 안에서만 사용합니다.</p>
+<input id="token" type="password" autocomplete="off" placeholder="OAuth access token">
+<button id="start">플레이어 연결</button>
+<button id="activate">모바일 재생 활성화</button>
+<button id="play">재생/일시정지</button>
+<div id="state">SDK를 불러오는 중…</div>
+<script>
+var player;
+function log(s){document.getElementById('state').textContent=s}
+var browserInfo='WebView 진단: EME API='+(typeof navigator.requestMediaKeySystemAccess==='function')
+  +', MediaSource='+(typeof window.MediaSource!=='undefined')
+  +', secureContext='+(window.isSecureContext===true)+'\\n'+navigator.userAgent;
+function showWidevineResult(){
+ if(typeof navigator.requestMediaKeySystemAccess!=='function'){
+   log(browserInfo+'\\nWidevine 확인 불가: EME API 없음');return;
+ }
+ var config=[{initDataTypes:['cenc'],audioCapabilities:[{contentType:'audio/mp4; codecs="mp4a.40.2"'}]}];
+ navigator.requestMediaKeySystemAccess('com.widevine.alpha',config).then(function(){
+   log(browserInfo+'\\nWidevine 키 시스템 사용 가능');
+ },function(error){log(browserInfo+'\\nWidevine 키 시스템 거부: '+error)});
+}
+showWidevineResult();
+window.onerror=function(message){log(browserInfo+'\\nJavaScript 오류: '+message)};
+var sdk=document.createElement('script');
+sdk.src='https://sdk.scdn.co/spotify-player.js';
+sdk.onerror=function(){log(browserInfo+'\\nSDK 다운로드 실패: 네트워크/TLS 또는 WebView 호환성 문제')};
+document.head.appendChild(sdk);
+window.onSpotifyWebPlaybackSDKReady=function(){log(browserInfo+'\\nSDK가 로드됐습니다. 연결을 눌러보세요.')};
+document.getElementById('start').onclick=function(){
+ var token=document.getElementById('token').value.trim();
+ if(!token){log('액세스 토큰을 입력하세요.');return}
+ player=new Spotify.Player({name:'Legacy Web Player',getOAuthToken:function(cb){cb(token)},volume:0.7});
+ ['initialization_error','authentication_error','account_error','playback_error'].forEach(function(e){
+   player.addListener(e,function(x){log(e+': '+(x.message||'오류'))});
+ });
+ player.addListener('ready',function(x){log('Connect 기기로 준비됨. device_id: '+x.device_id)});
+ player.addListener('not_ready',function(){log('플레이어가 오프라인 상태입니다.')});
+ player.connect().then(function(ok){if(!ok)log('Spotify 연결 실패')});
+};
+document.getElementById('activate').onclick=function(){if(player)player.activateElement()};
+document.getElementById('play').onclick=function(){if(player)player.togglePlay()};
+</script>
+</body>
+</html>
