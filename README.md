@@ -1,8 +1,37 @@
 # Spotify Connect on Legacy
 
+**한국어** · [English](README.en.md)
+
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
 > **0.14 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+
+## 0.14 Beta 다운로드
+
+[0.14 Beta 릴리스](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/tag/v0.14-beta)에서 서명된 APK를 받으세요.
+
+| APK | 지원 ABI |
+| --- | --- |
+| [Universal](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-universal-release.apk) | ARM32, ARM64 |
+| [Legacy32](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-legacy32-release.apk) | ARM32 |
+
+두 APK 모두 Soloist 실행 파일을 별도로 가져와야 합니다. 설치 후 기기 설정에서 Spotify가 배포한 Linux `.tar.gz`를 선택하세요.
+
+## 시작하기
+
+1. APK를 기기에 설치한 뒤 **기기 설정**에서 Soloist 파일을 가져옵니다. Soloist를 포함해 빌드했다면 이 파일 가져오기는 건너뛸 수 있습니다.
+2. 앱에서 Spotify Connect 표시 이름을 정합니다.
+3. [Spotify Soloist API Key 페이지](https://developer.spotify.com/dashboard/soloist)에서 본인의 키를 발급해 직접 입력하거나 **QR 코드로 API 키 입력**을 누릅니다. 일반 Spotify Web API 앱의 Client ID나 Client Secret과는 다른 키입니다.
+4. **Soloist 리시버 시작**을 누릅니다.
+5. 같은 네트워크의 Spotify 앱에서 기기 선택을 열고 설정한 리시버 이름을 선택합니다.
+
+Soloist 키 발급에는 Premium 계정이 필요합니다. 키는 비밀번호처럼 취급하고 공개 이슈, 스크린샷, 로그에 올리지 마세요. Spotify의 [Soloist 문서](https://developer.spotify.com/documentation/soloist)를 참고하세요.
+
+### API 키 스캔 및 저장
+
+키 텍스트 한 줄을 다른 화면의 QR 코드에 담고 **기기 설정 → QR 코드로 API 키 입력**에서 비춥니다. 키가 입력칸에 채워지면 **Soloist 리시버 시작**을 눌러 저장합니다. QR 코드는 기기에서 읽고 카메라 프레임을 저장하지 않습니다. API 키가 담긴 QR 코드도 비밀번호처럼 취급하세요.
+
+Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 저장합니다. 그보다 오래된 Android에서는 앱 전용 내부 저장소에 저장합니다. 앱 로그에는 키를 기록하지 않습니다.
 
 ## 기능
 
@@ -24,7 +53,6 @@
 ## 0.14 Beta 변경 사항
 
 - 기기 설정에서 Spotify가 배포한 ARM32 또는 ARM64 `.tar.gz`를 선택하면 Soloist 실행 파일을 추출하고 ABI를 검사합니다. 가져오기에 실패하면 기존 파일을 보존합니다.
-
 - Android 4.x의 런타임 하드 링크 생성에 기본 `ln` 문법을 사용하고, 필요한 경우 일반 파일을 복사합니다.
 - Android 10 이상에서 앱 내부 경로의 실행 제한을 고려해 Soloist와 PulseAudio 시작에 PRoot 경로를 사용합니다.
 - 구형 Android에서 읽을 수 있는 PNG 런처 리소스를 사용하고, ARM64 패키지에서 구형 Android 전용 TLS 라이브러리를 제외했습니다.
@@ -32,7 +60,7 @@
 ## 0.13 Beta 변경 사항
 
 - Android 4.0.3의 Energy Bliss 렌더링과 도킹 설정 UI를 수정했습니다.
-- Soloist 실행 파일은 사용자가 Spotify에서 받아 로컬 빌드에 추가합니다.
+- 기본 APK에서 Soloist 실행 파일을 분리했습니다.
 
 ## 0.12 Beta 변경 사항
 
@@ -101,22 +129,6 @@ ARM64 기기에서 앱과 네이티브 런타임을 모두 32비트로 실행하
 
 빌드 설정은 `minSdk 14`, `targetSdk 36`, `compileSdk 37`입니다.
 
-## 시작하기
-
-1. APK를 기기에 설치한 뒤 **기기 설정**에서 Soloist 파일을 가져옵니다. Soloist를 포함해 빌드했다면 이 파일 가져오기는 건너뛸 수 있습니다.
-2. 앱에서 Spotify Connect 표시 이름을 정합니다.
-3. [Spotify Soloist API Key 페이지](https://developer.spotify.com/dashboard/soloist)에서 본인의 키를 발급해 직접 입력하거나 **QR 코드로 API 키 입력**을 누릅니다. 일반 Spotify Web API 앱의 Client ID나 Client Secret과는 다른 키입니다.
-4. **Soloist 리시버 시작**을 누릅니다.
-5. 같은 네트워크의 Spotify 앱에서 기기 선택을 열고 설정한 리시버 이름을 선택합니다.
-
-Soloist 키 발급에는 Premium 계정이 필요합니다. 키는 비밀번호처럼 취급하고 공개 이슈, 스크린샷, 로그에 올리지 마세요. Spotify의 [Soloist 문서](https://developer.spotify.com/documentation/soloist)를 참고하세요.
-
-### API 키 스캔 및 저장
-
-키 텍스트 한 줄을 다른 화면의 QR 코드에 담고 **기기 설정 → QR 코드로 API 키 입력**에서 비춥니다. 키가 입력칸에 채워지면 **Soloist 리시버 시작**을 눌러 저장합니다. QR 코드는 기기에서 읽고 카메라 프레임을 저장하지 않습니다. API 키가 담긴 QR 코드도 비밀번호처럼 취급하세요.
-
-Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 저장합니다. 그보다 오래된 Android에서는 앱 전용 내부 저장소에 저장합니다. 앱 로그에는 키를 기록하지 않습니다.
-
 ## 종료 타이머
 
 리시버를 시작한 뒤 **⋮ → 종료 타이머**에서 **지정 시각까지** 또는 **몇 분 후에 종료**를 선택합니다. 오늘 이미 지난 시각을 선택하면 다음 날로 예약됩니다. 같은 메뉴에서 예약 확인과 취소가 가능합니다.
@@ -129,13 +141,13 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 
 `Spotify Soloist → PulseAudio pipe sink → PCM FIFO → Android AudioTrack`
 
-현재 출력 형식은 44.1 kHz, 스테레오, 16-bit PCM입니다. Android 오디오 믹서를 거치므로 bit-perfect 또는 무손실 출력을 보장하지 않습니다. 구형 CPU에서는 초기 실행과 재생 응답이 느릴 수 있습니다.
+출력은 44.1 kHz 스테레오 16-bit PCM을 우선 사용하고, 기기에서 지원하지 않으면 48 kHz를 시도합니다. Android 오디오 믹서를 거치므로 bit-perfect 또는 무손실 출력을 보장하지 않습니다. 구형 CPU에서는 초기 실행과 재생 응답이 느릴 수 있습니다.
 
 문제가 발생하면 앱의 **로그 보기**에서 진단 로그를 확인할 수 있습니다. 로그를 공유하기 전에 API 키나 계정 정보가 포함되지 않았는지 확인하세요.
 
 ## 빌드
 
-오프라인 Linux 런타임 패키지는 Git LFS로 추적합니다. 아래 명령은 Soloist 실행 파일을 포함하지 않는 기본 빌드를 만듭니다. 재생에 사용할 개인용 빌드에는 위의 `-PincludeLocalSoloist=true` 옵션을 사용하세요.
+오프라인 Linux 런타임 패키지는 Git LFS로 추적합니다. 저장소를 복제한 뒤 `git lfs pull`을 실행하세요. 아래 명령은 Soloist 실행 파일을 포함하지 않는 기본 빌드를 만듭니다. 설치한 앱에서 Soloist 파일을 가져오면 재생할 수 있습니다.
 
 Android Studio에서 프로젝트를 열거나 프로젝트 루트에서 Gradle wrapper를 실행합니다.
 

@@ -1,0 +1,161 @@
+# Spotify Connect on Legacy
+
+[한국어](README.md) · **English**
+
+An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
+
+> **0.14 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+
+## Download 0.14 Beta
+
+Get a signed APK from the [0.14 Beta release](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/tag/v0.14-beta).
+
+| APK | Supported ABIs |
+| --- | --- |
+| [Universal](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-universal-release.apk) | ARM32, ARM64 |
+| [Legacy32](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-legacy32-release.apk) | ARM32 |
+
+Both APKs require Spotify Soloist as a separate download. After installing the app, select Spotify’s Linux `.tar.gz` archive in device settings.
+
+## Getting started
+
+1. Install the APK and import the Soloist file in **Device settings (기기 설정)**. Skip the import if you included Soloist in a personal build.
+2. Set the name that should appear in Spotify Connect.
+3. Get your key from the [Spotify Soloist API Key page](https://developer.spotify.com/dashboard/soloist). Enter it manually or select **Scan API key QR code (QR 코드로 API 키 입력)**. This key is separate from Spotify Web API client credentials.
+4. Tap **Start Soloist receiver (Soloist 리시버 시작)**.
+5. In the Spotify app on the same network, open the device picker and select your receiver.
+
+A Spotify Premium account is required to obtain a Soloist key. Keep the key out of public issues, screenshots, and logs. See the [Spotify Soloist documentation](https://developer.spotify.com/documentation/soloist).
+
+### Scanning and storing your API key
+
+Display a QR code containing the key as a single line of text on another screen. Open **Device settings → Scan API key QR code** and scan it. Tap **Start Soloist receiver** to save the populated key. The app scans on-device and does not save camera frames. Treat the QR code as a credential.
+
+On Android 6.0 (API 23) and later, the app encrypts the key using the Android Keystore. On older versions, it stores the key in private app storage. The app keeps the key out of its logs.
+
+## Features
+
+- A configurable Spotify Connect device name
+- Manual API key entry, QR scanning, and local key storage
+- Track metadata, artwork, playback controls, elapsed time, and an up-next display
+- Playback controls, track metadata, and artwork in the Android notification
+- PCM audio output through PulseAudio and Android `AudioTrack`
+- Portrait and landscape dock modes, full-screen visualization, and adjustable background and panel transparency
+- Afterimage, Windows Media Player 8 effects, WMP 9 Alchemy and Rhythm and Waves, and WMP 10 Energy Bliss
+- Seven original Sony Visualizer themes plus Random
+- A 10-second OpenGL benchmark, configurable FPS limit, and live FPS display
+- A 9-band equalizer from 60 Hz to 12 kHz and Spotify Connect volume restoration after reconnecting
+- Reconnection after a network outage and reduced duplicate playback log entries
+- A sleep timer that stops playback and the receiver at a specified time or after a set number of minutes
+- Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
+- ARM32-only and combined ARM32/ARM64 builds
+
+## 0.14 Beta
+
+- Import Spotify’s ARM32 or ARM64 `.tar.gz` archive from device settings. The app extracts the Soloist executable, checks its ABI, and preserves the previous executable if the import fails.
+- Use Android 4.x-compatible `ln` syntax when preparing runtime hard links, with a regular file copy as a fallback.
+- Use the existing PRoot path to start Soloist and PulseAudio on Android 10 and later, where Android restricts direct execution from writable app storage.
+- Use PNG launcher resources compatible with older Android versions. Remove the legacy-only TLS library from the ARM64 package.
+
+## 0.13 Beta
+
+- Fixed Energy Bliss rendering and dock settings on Android 4.0.3.
+- Moved the Soloist executable out of the default APK.
+
+## 0.12 Beta
+
+- Improved HTTPS artwork compatibility on Android 4.0 for the current track, next track, and playback notification.
+- Routed audio through the PulseAudio socket to support older kernels without `memfd`.
+
+## 0.11 Beta
+
+- Added camera-based QR entry for the Spotify Soloist API key.
+
+## 0.10 Beta
+
+- Fixed a TAR character-set initialization error when unpacking the Alpine runtime on Android 4.0.3.
+- Added Rhythm and Waves, adjusted the frequency bars, and updated Energy Bliss to render at the display resolution.
+- Added Sony Visualizer themes Gate, Balloon, Glow, Animal, Albums, Graffiti, Ink, and Random.
+
+## Import Soloist in the app
+
+Download the appropriate Linux archive from the [official Spotify Soloist downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates). For Legacy32, use `soloist_release_arm32.tar.gz`. For Universal, check the active ABI shown under **Device settings** and download the matching ARM32 or ARM64 archive.
+
+Open **Device settings → Import Soloist for this device (이 기기의 Soloist 가져오기)** and select the downloaded `.tar.gz` file. The app extracts and saves the executable. If you already unpacked the archive, you can also select the `soloist` executable directly.
+
+## Build a personal APK with Soloist included
+
+1. Install Git LFS, clone the repository, and run `git lfs pull` from the project root. Open the project in Android Studio to configure the SDK.
+2. Download the appropriate **Linux** archive from the [official Spotify Soloist downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
+3. Extract the `soloist` executable and save it under `local-soloist/` at the project root. Keep the accompanying license documentation with the original archive.
+
+| APK | Spotify archive | Local path |
+| --- | --- | --- |
+| Legacy32 · ARMv7 devices such as the Galaxy S2 | `soloist_release_arm32.tar.gz` | `local-soloist/soloist-arm32` |
+| Universal on ARM32 | `soloist_release_arm32.tar.gz` | `local-soloist/soloist-arm32` |
+| Universal on ARM64 | `soloist_release_arm64.tar.gz` | `local-soloist/soloist-arm64` |
+
+4. Run the corresponding command in PowerShell from the project root. To use the Universal APK on both ABIs, supply both executables.
+
+```powershell
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleLegacy32Debug
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleUniversalDebug
+```
+
+The APKs are written to `app/build/outputs/apk/legacy32/debug/app-legacy32-debug.apk` and `app/build/outputs/apk/universal/debug/app-universal-debug.apk`, respectively. Keep personal APKs and the files under `local-soloist/` for personal use.
+
+## Dock mode
+
+Use the three-dot menu to enter **Full screen**, switch to **Visualizer only**, or run the **Graphics benchmark**. In full screen, touch and hold the artwork or visualization to open its options. Press Back twice to exit full screen.
+
+The benchmark runs a 640 × 360 OpenGL ES 2.0 workload for about 10 seconds and selects a Basic, Balanced, or High Performance profile. **Visualizer settings** lets you set an FPS limit and enable the live FPS display. Actual frame rates up to 120 FPS depend on the display refresh rate and device performance.
+
+Some WMP effects come from a [public reverse-engineered port](https://github.com/ryancircelli/wmp-legacy-visualizers).
+
+The original Sony renderer uses ARM32. When Universal runs in ARM64 mode on a device that supports 32-bit apps, install Legacy32 signed with the same key and select **Dock background → Sony Visualizer** in Universal. The renderer can use Legacy32 without starting a separate receiver. On Android 7 and later, the app uses bundled compatibility graphics libraries. ARM64-only devices require a separate Sony renderer port.
+
+## Devices and build variants
+
+The minimum SDK is Android 4.0 (API 14). The app supports ARMv7 and ARM64. x86 devices are outside the supported ABI list.
+
+| Variant | ABI | Use case |
+| --- | --- | --- |
+| `legacy32` | ARMv7 (`armeabi-v7a`) | Devices that need the app and its runtime to run in 32-bit mode |
+| `universal` | ARMv7 and ARM64 | General installation on either ARM ABI |
+
+On an ARM64 device that supports 32-bit apps, use Legacy32 to run the app and its native components in 32-bit mode. Legacy32 has a separate application ID and can be installed alongside Universal.
+
+The build uses `minSdk 14`, `targetSdk 36`, and `compileSdk 37`.
+
+## Sleep timer
+
+Start the receiver, then open **⋮ → Sleep timer (종료 타이머)**. Choose a clock time or a delay in minutes. A clock time that has already passed today is scheduled for tomorrow. Use the same menu to check or cancel the timer.
+
+When the timer expires, the app pauses playback and stops the receiver. The device’s screen timeout then applies in dock mode as well.
+
+## Audio and known limitations
+
+The audio path is `Spotify Soloist → PulseAudio pipe sink → PCM FIFO → Android AudioTrack`.
+
+The app first tries 44.1 kHz stereo 16-bit PCM, with 48 kHz as a fallback. Output passes through the Android audio mixer, so bit-perfect or lossless playback is not guaranteed. Startup and playback controls can respond more slowly on older processors.
+
+If you encounter an issue, open **View logs (로그 보기)** in the app. Check for account information or credentials before sharing logs.
+
+## Build from source
+
+The offline Linux runtime packages are tracked with Git LFS. After cloning, run `git lfs pull`. The default build excludes the Soloist executable. Import the downloaded Soloist archive in the installed app to enable playback.
+
+Open the project in Android Studio or run the Gradle wrapper from the project root.
+
+```powershell
+.\gradlew.bat :app:assembleUniversalDebug
+.\gradlew.bat :app:assembleLegacy32Debug
+.\gradlew.bat :app:assembleUniversalRelease :app:assembleLegacy32Release
+```
+
+- `assembleUniversalDebug` builds a combined ARM32/ARM64 debug APK.
+- `assembleLegacy32Debug` builds an ARM32-only debug APK.
+
+## Spotify Soloist and trademarks
+
+This project is independent of Spotify and has no Spotify endorsement. Spotify Soloist is Spotify software. Its use and distribution are subject to Spotify’s current terms and [official distribution guidance](https://developer.spotify.com/documentation/soloist). Check that guidance before distributing APKs or Soloist binaries.
