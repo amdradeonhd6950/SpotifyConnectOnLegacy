@@ -2,7 +2,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.13 Beta.** Android 4.0(API 14) 이상을 대상으로 하지만, 기기별 커널·오디오 드라이버·네트워크 차이가 커서 모든 모델에서의 동작을 보장하지 않습니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+> **0.14 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
 
 ## 기능
 
@@ -20,6 +20,14 @@
 - 지정 시각 또는 지정한 분 수 뒤에 재생과 리시버를 중지하는 종료 타이머
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
+
+## 0.14 Beta 변경 사항
+
+- 기기 설정에서 Spotify가 배포한 ARM32 또는 ARM64 `.tar.gz`를 선택하면 Soloist 실행 파일을 추출하고 ABI를 검사합니다. 가져오기에 실패하면 기존 파일을 보존합니다.
+
+- Android 4.x의 런타임 하드 링크 생성에 기본 `ln` 문법을 사용하고, 필요한 경우 일반 파일을 복사합니다.
+- Android 10 이상에서 앱 내부 경로의 실행 제한을 고려해 Soloist와 PulseAudio 시작에 PRoot 경로를 사용합니다.
+- 구형 Android에서 읽을 수 있는 PNG 런처 리소스를 사용하고, ARM64 패키지에서 구형 Android 전용 TLS 라이브러리를 제외했습니다.
 
 ## 0.13 Beta 변경 사항
 
@@ -41,9 +49,15 @@
 - Rhythm and Waves를 추가하고 주파수 막대의 반응을 조정했습니다. Energy Bliss는 디스플레이 해상도에 맞춰 렌더링합니다.
 - Sony Visualizer에 Gate, Balloon, Glow, Animal, Albums, Graffiti, Ink와 Random을 추가했습니다.
 
-## Soloist 다운로드 및 개인용 APK 빌드
+## 앱에서 Soloist 가져오기
 
-이 저장소의 기본 APK 빌드에는 Spotify Soloist 실행 파일이 빠져 있습니다. 리시버를 사용하려면 본인 PC에서 다음 순서로 빌드하세요.
+기본 APK에는 Spotify Soloist 실행 파일이 빠져 있습니다. [Spotify 공식 Soloist 다운로드 페이지](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates)에서 기기에 맞는 Linux 파일을 받으세요. Legacy32에는 `soloist_release_arm32.tar.gz`를 사용하고, Universal에서는 앱의 **기기 설정**에 표시된 현재 ABI에 맞춰 ARM32 또는 ARM64 파일을 받으세요.
+
+앱의 **기기 설정 → 이 기기의 Soloist 가져오기**에서 내려받은 `.tar.gz`를 선택하면 앱이 Soloist 실행 파일을 꺼내 저장합니다. 압축을 이미 풀었다면 그 안의 `soloist` 실행 파일도 선택할 수 있습니다.
+
+## Soloist를 포함한 개인용 APK 빌드
+
+빌드할 때 Soloist를 포함하려면 다음 절차를 따르세요.
 
 1. Git LFS를 설치한 뒤 저장소를 복제하고 프로젝트 루트에서 `git lfs pull`을 실행합니다. Android Studio에서 프로젝트를 한 번 열어 SDK를 설정합니다.
 2. [Spotify 공식 Soloist 다운로드 페이지](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates)에서 기기에 맞는 **Linux** 압축 파일을 받습니다.
@@ -85,11 +99,11 @@ Sony의 원본 렌더러는 ARM32용입니다. Universal이 ARM64로 실행되�
 
 ARM64 기기에서 앱과 네이티브 런타임을 모두 32비트로 실행하려면 `legacy32` 빌드를 사용하세요. 이 변형은 별도 application ID를 사용하므로 `universal` 앱과 나란히 설치할 수 있습니다.
 
-Android 4.0부터 9까지의 여러 기기를 목표로 개발 중입니다. 실제 호환성은 기기와 펌웨어에 따라 달라질 수 있습니다.
+빌드 설정은 `minSdk 14`, `targetSdk 36`, `compileSdk 37`입니다.
 
 ## 시작하기
 
-1. 위 절차로 만든 개인용 APK를 기기에 설치합니다.
+1. APK를 기기에 설치한 뒤 **기기 설정**에서 Soloist 파일을 가져옵니다. Soloist를 포함해 빌드했다면 이 파일 가져오기는 건너뛸 수 있습니다.
 2. 앱에서 Spotify Connect 표시 이름을 정합니다.
 3. [Spotify Soloist API Key 페이지](https://developer.spotify.com/dashboard/soloist)에서 본인의 키를 발급해 직접 입력하거나 **QR 코드로 API 키 입력**을 누릅니다. 일반 Spotify Web API 앱의 Client ID나 Client Secret과는 다른 키입니다.
 4. **Soloist 리시버 시작**을 누릅니다.

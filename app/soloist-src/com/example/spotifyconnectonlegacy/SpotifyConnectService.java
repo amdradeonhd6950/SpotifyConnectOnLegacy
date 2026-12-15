@@ -684,7 +684,7 @@ public class SpotifyConnectService extends Service {
             String assetName = "soloist/" + binary.getName();
             if (!assetExists(assetName)) {
                 throw new IOException((arm64 ? "ARM64" : "ARM32")
-                        + " Soloist 실행 파일이 필요합니다. 프로젝트 README의 개인용 APK 빌드 절차를 확인하세요.");
+                        + " Soloist 파일이 필요합니다. 기기 설정에서 Spotify의 .tar.gz를 가져오세요.");
             }
             appendLog((arm64 ? "ARM64" : "ARM32") + " Soloist 실행 파일을 APK에서 준비합니다.");
             copyAsset(assetName, binary);
@@ -756,7 +756,8 @@ public class SpotifyConnectService extends Service {
         String pulseInstance = "soloist-pulse-" + android.os.Process.myPid();
         File androidRuntime = prepareAndroidArm64Runtime(filesDir, arm64);
         File androidPulseDir = androidRuntime == null ? null : new File(androidRuntime, "pulse");
-        boolean directPulse = !arm64 || legacyArm64Profile;
+        // Targeting Android 10+ prevents execve of binaries in the writable app home on Android 10+.
+        boolean directPulse = android.os.Build.VERSION.SDK_INT < 29 && (!arm64 || legacyArm64Profile);
         File pulseSocket = new File(filesDir, legacyArm64Profile ? pulseInstance + "-direct" : pulseInstance);
         try {
             startPulseAudio(arm64, directPulse, proot, root, nativeDir, pulseSocket, sampleRate, androidPulseDir);
@@ -798,7 +799,8 @@ public class SpotifyConnectService extends Service {
         if (androidRuntime == null && !hostResolverAvailable && reducedLoadProfile) {
             resolverLibraryDir = prepareDirectResolverLibrary(soloistRoot, arm64);
         }
-        boolean directSoloist = (androidRuntime != null || hostResolverAvailable || resolverLibraryDir != null)
+        boolean directSoloist = android.os.Build.VERSION.SDK_INT < 29
+                && (androidRuntime != null || hostResolverAvailable || resolverLibraryDir != null)
                 && verifyDirectSoloistRuntime(soloistRoot, binary, runtimeDir, resolverLibraryDir,
                         androidRuntime, arm64);
         if (directSoloist && (androidRuntime != null || resolverLibraryDir != null)) {
@@ -1842,7 +1844,7 @@ public class SpotifyConnectService extends Service {
             return;
         }
 
-        if (soloistMode && !isArm64Runtime(nativeDir)) {
+        if (soloistMode && android.os.Build.VERSION.SDK_INT < 29 && !isArm64Runtime(nativeDir)) {
             File loader = new File(root, "lib/ld-musl-armhf.so.1");
             File busybox = new File(root, "bin/busybox");
             if (!loader.isFile() || !busybox.isFile()) {
@@ -2491,11 +2493,15 @@ public class SpotifyConnectService extends Service {
                         // Copy regular files below if the filesystem or Android build rejects hard links.
                     }
                 } else {
-                    Process link = new ProcessBuilder("/system/bin/ln", "-f",
-                            linkTarget.getAbsolutePath(), output.getAbsolutePath())
-                            .redirectErrorStream(true).start();
-                    readProcessOutput(link);
-                    linked = link.waitFor() == 0;
+                    try {
+                        Process link = new ProcessBuilder("/system/bin/ln",
+                                linkTarget.getAbsolutePath(), output.getAbsolutePath())
+                                .redirectErrorStream(true).start();
+                        readProcessOutput(link);
+                        linked = link.waitFor() == 0;
+                    } catch (IOException ignored) {
+                        // Some older ROMs omit ln. Regular files can still be copied below.
+                    }
                 }
                 if (!linked && !isSymbolicLink(linkTarget) && linkTarget.isFile()) {
                     copyRootfsFile(linkTarget, output);

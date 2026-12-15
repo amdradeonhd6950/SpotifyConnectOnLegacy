@@ -33,10 +33,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -54,6 +56,7 @@ public class SoloistMainActivity extends Activity {
     private static final int REQUEST_ARM64 = 501;
     private static final int REQUEST_ARM32 = 502;
     private static final int REQUEST_SOLOIST_KEY_QR = 503;
+    private static final Executor SOLOIST_IMPORTS = Executors.newSingleThreadExecutor();
     private static final String STATE_PAGE_SCROLL_Y = "page_scroll_y";
     private static final String STATE_DOCK_MODE = "dock_mode";
     private static final String STATE_VISUALIZER_ONLY = "dock_visualizer_only";
@@ -84,6 +87,8 @@ public class SoloistMainActivity extends Activity {
 
     private TextView statusView;
     private TextView fileStatusView;
+    private boolean destroyed;
+    private boolean importingSoloist;
     private TextView titleView;
     private TextView artistView;
     private TextView albumView;
@@ -485,7 +490,7 @@ public class SoloistMainActivity extends Activity {
         fileStatusParams.topMargin = dp(12);
         setupCard.addView(fileStatusView, fileStatusParams);
 
-        Button importCurrent = smallButton("이 기기의 Soloist 파일 바꾸기");
+        Button importCurrent = smallButton("이 기기의 Soloist 가져오기");
         LinearLayout.LayoutParams importCurrentParams = params(-1, dp(46));
         importCurrentParams.topMargin = dp(8);
         setupCard.addView(importCurrent, importCurrentParams);
@@ -504,7 +509,7 @@ public class SoloistMainActivity extends Activity {
         importArm64.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM64));
         importArm32.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM32));
 
-        TextView importHint = text("이 개인용 APK에는 ARM64와 ARM32 Soloist가 포함되어 있습니다. 다른 버전을 쓰려면 압축을 푼 실행 파일로 교체하세요.",
+        TextView importHint = text("Spotify에서 받은 .tar.gz 또는 압축을 푼 soloist 실행 파일을 선택하세요.",
                 11, 0xFF888888, false);
         LinearLayout.LayoutParams importHintParams = params(-1, -2);
         importHintParams.topMargin = dp(7);
@@ -1524,6 +1529,7 @@ public class SoloistMainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        destroyed = true;
         if (currentArtworkCall != null) currentArtworkCall.stop();
         if (nextArtworkCall != null) nextArtworkCall.stop();
         closeSonyVisualizer();
@@ -1617,11 +1623,12 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void chooseSoloistFile(int requestCode) {
+        if (importingSoloist) return;
         Intent picker = new Intent(Intent.ACTION_GET_CONTENT);
         picker.setType("*/*");
         picker.addCategory(Intent.CATEGORY_OPENABLE);
         try {
-            startActivityForResult(Intent.createChooser(picker, "Spotify Soloist 실행 파일 선택"), requestCode);
+            startActivityForResult(Intent.createChooser(picker, "Spotify Soloist 파일 선택"), requestCode);
         } catch (Exception error) {
             showUiError("파일 선택기를 열 수 없습니다: " + error.getMessage());
         }
@@ -1643,63 +1650,31 @@ public class SoloistMainActivity extends Activity {
         }
         if ((requestCode != REQUEST_ARM64 && requestCode != REQUEST_ARM32)
                 || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        final boolean arm64 = requestCode == REQUEST_ARM64;
-        final Uri uri = data.getData();
-        try {
-            File target = new File(getFilesDir(), arm64 ? "soloist-arm64" : "soloist-arm32");
-            File temporary = new File(getFilesDir(), target.getName() + ".importing");
-            copyImportedFile(uri, temporary);
-            validateElf(temporary, arm64);
-            if (target.exists() && !target.delete()) throw new java.io.IOException("기존 실행 파일을 교체할 수 없습니다.");
-            if (!temporary.renameTo(target)) throw new java.io.IOException("가져온 실행 파일을 저장할 수 없습니다.");
-            if (!target.setExecutable(true, false)) throw new java.io.IOException("실행 권한을 설정할 수 없습니다.");
-            appendUiLog((arm64 ? "ARM64" : "ARM32") + " Soloist 실행 파일을 가져왔습니다.");
-            updateFileStatus();
-        } catch (Exception error) {
-            new File(getFilesDir(), arm64 ? "soloist-arm64.importing" : "soloist-arm32.importing").delete();
-            showUiError("Soloist 파일 가져오기 실패: " + error.getMessage());
-        }
-    }
-
-    private void copyImportedFile(Uri uri, File target) throws Exception {
-        InputStream input = getContentResolver().openInputStream(uri);
-        if (input == null) throw new java.io.IOException("파일을 읽을 수 없습니다.");
-        FileOutputStream output = new FileOutputStream(target);
-        try {
-            byte[] buffer = new byte[16384];
-            long total = 0;
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                total += count;
-                if (total > 120L * 1024L * 1024L) throw new java.io.IOException("실행 파일 크기가 120 MB 제한을 넘었습니다.");
-                output.write(buffer, 0, count);
+        boolean arm64 = requestCode == REQUEST_ARM64;
+        Uri uri = data.getData();
+        String abi = arm64 ? "ARM64" : "ARM32";
+        File target = new File(getFilesDir(), arm64 ? "soloist-arm64" : "soloist-arm32");
+        importingSoloist = true;
+        fileStatusView.setText(abi + " Soloist 파일을 가져오는 중입니다.");
+        SOLOIST_IMPORTS.execute(() -> {
+            String errorMessage = null;
+            try {
+                InputStream input = getContentResolver().openInputStream(uri);
+                if (input == null) throw new IOException("파일을 읽을 수 없습니다.");
+                SoloistFileImporter.install(input, target, arm64);
+            } catch (Exception error) {
+                errorMessage = error.getMessage();
+                if (errorMessage == null) errorMessage = error.getClass().getSimpleName();
             }
-        } finally {
-            try { input.close(); } catch (Exception ignored) { }
-            output.close();
-        }
-    }
-
-    private void validateElf(File file, boolean arm64) throws Exception {
-        java.io.RandomAccessFile input = new java.io.RandomAccessFile(file, "r");
-        try {
-            if (input.length() < 20 || input.readUnsignedByte() != 0x7f
-                    || input.readUnsignedByte() != 'E' || input.readUnsignedByte() != 'L'
-                    || input.readUnsignedByte() != 'F') {
-                throw new java.io.IOException("선택한 파일은 Linux ELF 실행 파일이 아닙니다.");
-            }
-            int elfClass = input.readUnsignedByte();
-            input.seek(18);
-            int machine = input.readUnsignedByte() | (input.readUnsignedByte() << 8);
-            if (arm64 && (elfClass != 2 || machine != 183)) {
-                throw new java.io.IOException("이 파일은 ARM64/AArch64 Soloist가 아닙니다.");
-            }
-            if (!arm64 && (elfClass != 1 || machine != 40)) {
-                throw new java.io.IOException("이 파일은 ARMv7/ARM32 Soloist가 아닙니다.");
-            }
-        } finally {
-            input.close();
-        }
+            String failure = errorMessage;
+            handler.post(() -> {
+                if (destroyed) return;
+                importingSoloist = false;
+                updateFileStatus();
+                if (failure == null) appendUiLog(abi + " Soloist 실행 파일을 가져왔습니다.");
+                else showUiError("Soloist 파일 가져오기 실패: " + failure);
+            });
+        });
     }
 
     private void startSoloist() {
@@ -1738,7 +1713,7 @@ public class SoloistMainActivity extends Activity {
         boolean arm64 = isArm64App();
         File binary = new File(getFilesDir(), arm64 ? "soloist-arm64" : "soloist-arm32");
         if (!binary.isFile() && !hasBundledBinary(arm64)) {
-            statusView.setText((arm64 ? "ARM64" : "ARM32") + " Soloist 파일이 APK에 없습니다.");
+            statusView.setText("기기 설정에서 " + (arm64 ? "ARM64" : "ARM32") + " Soloist 파일을 가져오세요.");
             return;
         }
         getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
@@ -1799,7 +1774,7 @@ public class SoloistMainActivity extends Activity {
         String current = isArm64App() ? "ARM64" : "ARM32";
         boolean selectedReady = isArm64App() ? arm64Ready : arm32Ready;
         fileStatusView.setText("현재 앱 ABI: " + current + " · "
-                + (selectedReady ? "Soloist 포함됨" : "해당 ABI 실행 파일 없음")
+                + (selectedReady ? "Soloist 준비됨" : "해당 ABI 실행 파일 없음")
                 + "\nARM64: " + (arm64Ready ? "준비됨" : "없음")
                 + "    ARM32: " + (arm32Ready ? "준비됨" : "없음"));
     }

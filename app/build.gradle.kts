@@ -58,8 +58,8 @@ android {
         applicationId = "com.example.spotifyconnectonlegacy"
         minSdk = 14
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.13 Beta"
+        versionCode = 14
+        versionName = "0.14 Beta"
     }
 
     // A 64-bit APK cannot safely launch a separately unpacked 32-bit PRoot tracer.
@@ -102,7 +102,8 @@ android {
         jniLibs {
             useLegacyPackaging = true
             keepDebugSymbols += setOf("**/libproot.so", "**/libproot_termux.so")
-            excludes += setOf("**/libgo-librespot.so")
+            // The bundled TLS provider is used only below API 21, which is ARM32-only.
+            excludes += setOf("**/libgo-librespot.so", "**/arm64-v8a/libconscrypt_jni.so")
         }
     }
 
