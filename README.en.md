@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/src/main/res/mipmap-xxxhdpi/cassette_launcher.png" alt="Spotify Connect on Legacy app icon" width="112">
+</p>
+
 # Spotify Connect on Legacy
 
 [한국어](README.md) · **English**
