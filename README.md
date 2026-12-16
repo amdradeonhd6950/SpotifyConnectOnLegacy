@@ -8,16 +8,16 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.14 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+> **0.15 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
 
-## 0.14 Beta 다운로드
+## 다운로드
 
-[0.14 Beta 릴리스](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/tag/v0.14-beta)에서 서명된 APK를 받으세요.
+[GitHub Releases](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases)에서 서명된 APK를 받으세요.
 
 | APK | 지원 ABI |
 | --- | --- |
-| [Universal](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-universal-release.apk) | ARM32, ARM64 |
-| [Legacy32](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-legacy32-release.apk) | ARM32 |
+| `app-universal-release.apk` | ARM32, ARM64 |
+| `app-legacy32-release.apk` | ARM32 |
 
 두 APK 모두 Soloist 실행 파일을 별도로 가져와야 합니다. 설치 후 기기 설정에서 Spotify가 배포한 Linux `.tar.gz`를 선택하세요.
 
@@ -54,6 +54,11 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
 
+## 0.15 Beta 변경 사항
+
+- Soloist 가져오기에 앱에 포함된 gzip 디코더를 사용해 구형 Android에서도 동일하게 압축을 읽고 검사합니다.
+- `.tar.gz.tar`를 이름 변경 없이 가져올 수 있습니다. 다운로드가 잘렸으면 파일을 다시 받으라는 안내를 표시하고 기존 실행 파일을 보존합니다.
+
 ## 0.14 Beta 변경 사항
 
 - 기기 설정에서 Spotify가 배포한 ARM32 또는 ARM64 `.tar.gz`를 선택하면 Soloist 실행 파일을 추출하고 ABI를 검사합니다. 가져오기에 실패하면 기존 파일을 보존합니다.
@@ -85,7 +90,7 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 
 기본 APK에는 Spotify Soloist 실행 파일이 빠져 있습니다. [Spotify 공식 Soloist 다운로드 페이지](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates)에서 기기에 맞는 Linux 파일을 받으세요. Legacy32에는 `soloist_release_arm32.tar.gz`를 사용하고, Universal에서는 앱의 **기기 설정**에 표시된 현재 ABI에 맞춰 ARM32 또는 ARM64 파일을 받으세요.
 
-앱의 **기기 설정 → 이 기기의 Soloist 가져오기**에서 내려받은 `.tar.gz`를 선택하면 앱이 Soloist 실행 파일을 꺼내 저장합니다. 압축을 이미 풀었다면 그 안의 `soloist` 실행 파일도 선택할 수 있습니다.
+앱의 **기기 설정 → 이 기기의 Soloist 가져오기**에서 내려받은 `.tar.gz` 또는 `.tar.gz.tar`를 선택하세요. 앱이 gzip 헤더를 읽고 Soloist 실행 파일을 추출하므로 파일 이름을 바꿀 필요가 없습니다. 압축을 이미 풀었다면 그 안의 `soloist` 실행 파일도 선택할 수 있습니다.
 
 ## Soloist를 포함한 개인용 APK 빌드
 

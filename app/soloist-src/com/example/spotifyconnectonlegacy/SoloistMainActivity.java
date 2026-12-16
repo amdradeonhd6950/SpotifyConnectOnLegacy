@@ -509,7 +509,8 @@ public class SoloistMainActivity extends Activity {
         importArm64.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM64));
         importArm32.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM32));
 
-        TextView importHint = text("Spotify에서 받은 .tar.gz 또는 압축을 푼 soloist 실행 파일을 선택하세요.",
+        TextView importHint = text("Spotify에서 받은 .tar.gz 또는 .tar.gz.tar 파일을 그대로 선택하세요."
+                + " 압축을 푼 soloist 실행 파일도 가져올 수 있습니다.",
                 11, 0xFF888888, false);
         LinearLayout.LayoutParams importHintParams = params(-1, -2);
         importHintParams.topMargin = dp(7);

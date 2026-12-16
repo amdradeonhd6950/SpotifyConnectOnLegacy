@@ -8,16 +8,16 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.14 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+> **0.15 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
 
-## Download 0.14 Beta
+## Download
 
-Get a signed APK from the [0.14 Beta release](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/tag/v0.14-beta).
+Get a signed APK from [GitHub Releases](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases).
 
 | APK | Supported ABIs |
 | --- | --- |
-| [Universal](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-universal-release.apk) | ARM32, ARM64 |
-| [Legacy32](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases/download/v0.14-beta/app-legacy32-release.apk) | ARM32 |
+| `app-universal-release.apk` | ARM32, ARM64 |
+| `app-legacy32-release.apk` | ARM32 |
 
 Both APKs require Spotify Soloist as a separate download. After installing the app, select Spotify’s Linux `.tar.gz` archive in device settings.
 
@@ -54,6 +54,11 @@ On Android 6.0 (API 23) and later, the app encrypts the key using the Android Ke
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
 
+## 0.15 Beta
+
+- Use the bundled gzip decoder for Soloist imports so earlier Android versions read and verify archives the same way.
+- Import `.tar.gz.tar` files without renaming them. If a download is truncated, the app prompts you to download it again and preserves the previously installed executable.
+
 ## 0.14 Beta
 
 - Import Spotify’s ARM32 or ARM64 `.tar.gz` archive from device settings. The app extracts the Soloist executable, checks its ABI, and preserves the previous executable if the import fails.
@@ -85,7 +90,7 @@ On Android 6.0 (API 23) and later, the app encrypts the key using the Android Ke
 
 Download the appropriate Linux archive from the [official Spotify Soloist downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates). For Legacy32, use `soloist_release_arm32.tar.gz`. For Universal, check the active ABI shown under **Device settings** and download the matching ARM32 or ARM64 archive.
 
-Open **Device settings → Import Soloist for this device (이 기기의 Soloist 가져오기)** and select the downloaded `.tar.gz` file. The app extracts and saves the executable. If you already unpacked the archive, you can also select the `soloist` executable directly.
+Open **Device settings → Import Soloist for this device (이 기기의 Soloist 가져오기)** and select the downloaded `.tar.gz` or `.tar.gz.tar` file. The app reads the gzip header and extracts the executable without renaming the download. If you already unpacked the archive, you can also select the `soloist` executable directly.
 
 ## Build a personal APK with Soloist included
 

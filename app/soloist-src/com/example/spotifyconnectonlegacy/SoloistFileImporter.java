@@ -2,16 +2,17 @@ package com.example.spotifyconnectonlegacy;
 
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.compress.utils.BoundedInputStream;
 
 import java.io.BufferedInputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
-import java.util.zip.GZIPInputStream;
 
 final class SoloistFileImporter {
     private static final long MAX_EXECUTABLE_BYTES = 120L * 1024 * 1024;
@@ -23,6 +24,7 @@ final class SoloistFileImporter {
     static void install(InputStream source, File destination, boolean arm64) throws IOException {
         File temporary = null;
         try (BufferedInputStream input = new BufferedInputStream(source, BUFFER_SIZE)) {
+            // Some Soloist downloads end in .tar.gz.tar but contain an ordinary gzip member.
             input.mark(2);
             boolean gzip = input.read() == 0x1f && input.read() == 0x8b;
             input.reset();
@@ -47,9 +49,10 @@ final class SoloistFileImporter {
     }
 
     private static void extractExecutable(InputStream input, OutputStream output) throws IOException {
-        try (GZIPInputStream gzip = new GZIPInputStream(input, BUFFER_SIZE);
-             TarArchiveInputStream archive = new TarArchiveInputStream(
-                     new BoundedInputStream(gzip, MAX_ARCHIVE_BYTES))) {
+        // Keep gzip member and trailer handling consistent across Android versions.
+        try (GzipCompressorInputStream gzip = new GzipCompressorInputStream(input, true);
+             InputStream decompressed = new BoundedInputStream(gzip, MAX_ARCHIVE_BYTES);
+             TarArchiveInputStream archive = new TarArchiveInputStream(decompressed)) {
             boolean found = false;
             TarArchiveEntry entry;
             while ((entry = archive.getNextTarEntry()) != null) {
@@ -66,11 +69,23 @@ final class SoloistFileImporter {
                 copyExecutable(archive, output);
                 found = true;
             }
-            // Consume TAR padding and verify the gzip trailer within the decompression limit.
+            byte[] padding = new byte[512];
+            int count;
+            while ((count = decompressed.read(padding)) != -1) {
+                for (int i = 0; i < count; i++) {
+                    if (padding[i] != 0) {
+                        throw new IOException("TAR 끝에 예상하지 않은 데이터가 있습니다.");
+                    }
+                }
+            }
+            // The bounded stream can report EOF before the gzip decoder reaches its trailer.
             if (gzip.read() != -1) {
-                throw new IOException("압축 파일에 예상하지 않은 데이터가 있습니다.");
+                throw new IOException("압축을 푼 크기가 128 MB 제한을 넘었습니다.");
             }
             if (!found) throw new IOException("압축 파일 안에 soloist 실행 파일이 없습니다.");
+        } catch (EOFException error) {
+            throw new IOException("Soloist 압축 파일이 끝까지 읽히지 않았습니다."
+                    + " 다운로드가 완료된 .tar.gz 또는 .tar.gz.tar 파일을 선택하세요.", error);
         }
     }
 
