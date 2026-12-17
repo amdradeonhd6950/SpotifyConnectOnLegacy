@@ -8,7 +8,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.17 Beta.** Android 4.0\~17(API 14\~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+> **0.18 Beta.** Android 4.0\~17(API 14\~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
 
 ## 다운로드
 
@@ -58,6 +58,13 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
 
+## 0.18 Beta 변경 사항
+
+- README에서 이전 버전의 변경 사항을 접어서 볼 수 있도록 정리했습니다.
+
+<details>
+<summary>이전 버전 변경 사항 보기</summary>
+
 ## 0.17 Beta 변경 사항
 
 - 비주얼라이저의 픽셀 혼합, 오디오 분석, 물결 렌더링과 프레임 예약을 최적화했습니다.
@@ -98,6 +105,8 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 4.0.3에서 Alpine 런타임 압축을 시작할 때 발생하던 TAR 문자셋 초기화 오류를 수정했습니다.
 - Rhythm and Waves를 추가하고 주파수 막대의 반응을 조정했습니다. Energy Bliss는 디스플레이 해상도에 맞춰 렌더링합니다.
 - Sony Visualizer에 Gate, Balloon, Glow, Animal, Albums, Graffiti, Ink와 Random을 추가했습니다.
+
+</details>
 
 ## 앱에서 Soloist 가져오기
 

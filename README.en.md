@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.17 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+> **0.18 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
 
 ## Download
 
@@ -58,6 +58,13 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
 
+## 0.18 Beta
+
+- Made earlier release notes collapsible in the README.
+
+<details>
+<summary>Show changes in earlier versions</summary>
+
 ## 0.17 Beta
 
 - Optimized pixel blending, audio analysis, water rendering and frame scheduling for visualizers.
@@ -98,6 +105,8 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - Fixed a TAR character-set initialization error when unpacking the Alpine runtime on Android 4.0.3.
 - Added Rhythm and Waves, adjusted the frequency bars, and updated Energy Bliss to render at the display resolution.
 - Added Sony Visualizer themes Gate, Balloon, Glow, Animal, Albums, Graffiti, Ink, and Random.
+
+</details>
 
 ## Import Soloist in the app
 

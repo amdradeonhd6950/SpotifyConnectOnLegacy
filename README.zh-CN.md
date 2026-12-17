@@ -8,7 +8,7 @@
 
 这是一款非官方的实验性应用，可将 ARM Android 设备用作 Spotify Connect 接收器。应用运行 Spotify Soloist，并将 PulseAudio 的 PCM 输出传给 Android 的 `AudioTrack`。
 
-> **0.17 Beta.** 面向运行 Android 4.0–17（API 14–37）的 ARM 设备。播放兼容性取决于设备内核、音频驱动和运行时 ABI。Spotify 不正式支持在 Android 上运行 Soloist。
+> **0.18 Beta.** 面向运行 Android 4.0–17（API 14–37）的 ARM 设备。播放兼容性取决于设备内核、音频驱动和运行时 ABI。Spotify 不正式支持在 Android 上运行 Soloist。
 
 ## 下载
 
@@ -73,6 +73,11 @@
 
 ## 更新记录
 
+- 0.18 Beta – README 中的早期版本更新记录现在可以折叠和展开。
+
+<details>
+<summary>查看早期版本的更新记录</summary>
+
 - 0.17 Beta – 优化了可视化效果的像素混合、音频分析、水面渲染和帧调度。
 - 0.16 Beta – 自动识别设备语言，应用内可在六种语言之间切换，README 也提供相同的六种语言。
 - 0.15 Beta – 使用内置 gzip 解码器，可直接导入 `.tar.gz.tar`。下载不完整时会保留原有执行文件。
@@ -81,6 +86,8 @@
 - 0.12 Beta – 改进 Android 4.0 上的封面 HTTPS 兼容性和无 `memfd` 内核上的 PulseAudio 输出。
 - 0.11 Beta – 支持用摄像头扫描二维码输入 API 密钥。
 - 0.10 Beta – 修复 Alpine TAR 字符集问题，并添加 Rhythm and Waves 与 Sony 主题。
+
+</details>
 
 ## Spotify Soloist 与商标
 

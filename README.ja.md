@@ -8,7 +8,7 @@
 
 ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーにする非公式の実験的アプリです。Spotify Soloist を実行し、PulseAudio の PCM 出力を Android の `AudioTrack` に送ります。
 
-> **0.17 Beta.** ARM 搭載の Android 4.0～17（API 14～37）が対象です。再生の互換性はカーネル、オーディオドライバー、ランタイム ABI によって異なります。Spotify は Android 上の Soloist を公式にはサポートしていません。
+> **0.18 Beta.** ARM 搭載の Android 4.0～17（API 14～37）が対象です。再生の互換性はカーネル、オーディオドライバー、ランタイム ABI によって異なります。Spotify は Android 上の Soloist を公式にはサポートしていません。
 
 ## ダウンロード
 
@@ -73,6 +73,11 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 
 ## 更新履歴
 
+- 0.18 Beta – README で以前のバージョンの変更履歴を折りたためるようにしました。
+
+<details>
+<summary>以前のバージョンの変更を見る</summary>
+
 - 0.17 Beta – ビジュアライザーのピクセル合成、音声解析、水面描画、フレームのスケジューリングを最適化しました。
 - 0.16 Beta – 端末の言語検出と 6 言語のアプリ内切り替えを追加し、README を同じ 6 言語で提供。
 - 0.15 Beta – 同梱 gzip デコーダーを使用し、`.tar.gz.tar` を直接取り込み。途中で切れたファイルの場合は既存の実行ファイルを保持。
@@ -81,6 +86,8 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 - 0.12 Beta – Android 4.0 の HTTPS アートワークと `memfd` 非対応カーネルの PulseAudio 出力を改善。
 - 0.11 Beta – カメラによる API キー QR 入力を追加。
 - 0.10 Beta – Alpine の TAR 文字セット問題を修正し、Rhythm and Waves と Sony のテーマを追加。
+
+</details>
 
 ## Spotify Soloist と商標
 
