@@ -58,8 +58,8 @@ android {
         applicationId = "com.example.spotifyconnectonlegacy"
         minSdk = 14
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.15 Beta"
+        versionCode = 16
+        versionName = "0.16 Beta"
     }
 
     // A 64-bit APK cannot safely launch a separately unpacked 32-bit PRoot tracer.

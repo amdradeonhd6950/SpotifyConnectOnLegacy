@@ -194,7 +194,7 @@ public class SpotifyConnectService extends Service {
             running = false;
             Log.e(TAG, "Receiver service initialization failed", error);
             appendLog("리시버 서비스 초기화 오류:\n" + Log.getStackTraceString(error));
-            postState("리시버 시작 실패: " + error, false);
+            postState(tr(R.string.service_start_failed, error), false);
             stopReceiverResources();
             stopSelf(startId);
             return START_NOT_STICKY;
@@ -234,7 +234,7 @@ public class SpotifyConnectService extends Service {
             if (systemRestart) {
                 soloistApiKey = SoloistApiKeyStore.read(this);
                 if (soloistApiKey == null || soloistApiKey.trim().isEmpty()) {
-                    postState("저장된 API 키로 리시버를 다시 시작해 주세요.", false);
+                    postState(tr(R.string.service_restart_key), false);
                     return;
                 }
             }
@@ -340,8 +340,7 @@ public class SpotifyConnectService extends Service {
             process = builder.start();
             final Process current = process;
 
-            postState("실행 중 · 같은 Wi-Fi의 Spotify 앱에서 “"
-                    + configuredReceiverName() + "”을 선택하세요.", true);
+            postState(tr(R.string.receiver_pick, configuredReceiverName()), true);
             Thread logs = new Thread(() -> drainLogs(current), "SpotifyConnectLogs");
             logs.setDaemon(true);
             logs.start();
@@ -357,8 +356,7 @@ public class SpotifyConnectService extends Service {
             String exitDetail = describeProcessExit(exitCode);
             appendLog("go-librespot 종료 코드: " + exitCode + exitDetail);
             if (running) {
-                postState("Connect 리시버가 종료되었습니다. 로그를 확인해 주세요. (코드 "
-                        + exitCode + exitDetail + ")", false);
+                postState(tr(R.string.connect_receiver_exited, exitCode), false);
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -368,7 +366,7 @@ public class SpotifyConnectService extends Service {
             if (running) {
                 String detail = error.getMessage();
                 if (detail == null || detail.isEmpty()) detail = error.getClass().getSimpleName();
-                postState("리시버 오류: " + detail, false);
+                postState(tr(R.string.service_error, detail), false);
             }
         } finally {
             stopReceiverResources();
@@ -850,8 +848,7 @@ public class SpotifyConnectService extends Service {
             boolean routeChanged = !currentNetwork.sameRoute(network);
             if (exitCode == 10 || (!fallback && !networkChanged && !sessionTimeout
                     && !routeUnavailable && !routeChanged && retries >= SOLOIST_RETRY_DELAYS_SECONDS.length)) {
-                postState("Soloist가 종료되었습니다. 실행 로그를 확인해 주세요. (코드 "
-                        + exitCode + describeProcessExit(exitCode) + ")", false);
+                postState(tr(R.string.soloist_exited, exitCode), false);
                 return;
             }
             playbackNotification.stop();
@@ -864,7 +861,7 @@ public class SpotifyConnectService extends Service {
                 retries = 0;
             } else {
                 int delay = SOLOIST_RETRY_DELAYS_SECONDS[retries++];
-                postState("Soloist 연결을 복구하는 중 · " + delay + "초 후 다시 시작", true);
+                postState(tr(R.string.soloist_retry, delay), true);
                 appendLog(sessionTimeout
                         ? "저장된 Spotify 세션 응답이 늦어 다시 연결합니다."
                         : "Soloist가 예기치 않게 종료되어 " + delay + "초 후 다시 시작합니다.");
@@ -953,8 +950,8 @@ public class SpotifyConnectService extends Service {
         }
         restoringSoloistSession = expectSession;
         playbackNotification.start(dataDir);
-        postState(expectSession ? "네트워크 복구됨 · 저장된 Spotify 세션에 다시 연결하는 중…"
-                : "실행 중 · Spotify 앱의 기기 선택에서 “" + configuredReceiverName() + "”을 선택하세요.", true);
+        postState(expectSession ? tr(R.string.network_restored)
+                : tr(R.string.receiver_pick, configuredReceiverName()), true);
         Thread logs = new Thread(() -> drainComponentLogs(current, "Soloist", null), "SpotifySoloistLogs");
         logs.setDaemon(true);
         logs.start();
@@ -976,7 +973,7 @@ public class SpotifyConnectService extends Service {
                 NetworkState observed = readNetworkState();
                 if (!observed.isUsableAfter(network)) {
                     if (!offline) {
-                        postState("인터넷 연결이 끊겼습니다 · 자동으로 다시 연결합니다.", true);
+                        postState(tr(R.string.network_disconnected), true);
                         appendLog("네트워크 연결이 복구되기를 기다립니다.");
                         restoringSoloistSession |= playbackNotification.wasAuthenticated();
                         offline = true;
@@ -1009,7 +1006,7 @@ public class SpotifyConnectService extends Service {
     private NetworkState waitForSoloistNetwork(NetworkState previous) throws InterruptedException {
         NetworkState network = readNetworkState();
         if (!network.isUsableAfter(previous)) {
-            postState("인터넷 연결을 기다리는 중 · 연결되면 자동으로 다시 시작합니다.", true);
+            postState(tr(R.string.network_waiting), true);
             while (!network.isUsableAfter(previous) && running && !sleepStopping) {
                 Thread.sleep(NETWORK_CHECK_MS);
                 network = readNetworkState();
@@ -2722,9 +2719,15 @@ public class SpotifyConnectService extends Service {
         static void ensureChannel(Context context, String channelId) {
             NotificationManager manager = (NotificationManager)
                     context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null && manager.getNotificationChannel(channelId) == null) {
+            if (manager == null) return;
+            String label = AppLanguage.resources(context).getString(R.string.playback_channel);
+            NotificationChannel channel = manager.getNotificationChannel(channelId);
+            if (channel == null) {
                 manager.createNotificationChannel(new NotificationChannel(
-                        channelId, "Spotify Connect 재생", NotificationManager.IMPORTANCE_LOW));
+                        channelId, label, NotificationManager.IMPORTANCE_LOW));
+            } else if (!label.contentEquals(channel.getName())) {
+                channel.setName(label);
+                manager.createNotificationChannel(channel);
             }
         }
 
@@ -2945,6 +2948,15 @@ public class SpotifyConnectService extends Service {
         }
     }
 
+    static void refreshLanguage() {
+        SpotifyConnectService service = instance;
+        if (service == null || !service.running) return;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            Api26Notifications.ensureChannel(service, NOTIFICATION_CHANNEL_ID);
+        }
+        service.refreshPlaybackNotification();
+    }
+
     void refreshPlaybackNotification() {
         if (!running) return;
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -2989,6 +3001,11 @@ public class SpotifyConnectService extends Service {
         update.setPackage(getPackageName());
         update.putExtra(EXTRA_LOG, snapshot);
         sendBroadcast(update);
+    }
+
+    private String tr(int message, Object... args) {
+        android.content.res.Resources strings = AppLanguage.resources(this);
+        return args.length == 0 ? strings.getString(message) : strings.getString(message, args);
     }
 
     private void postState(String message, boolean active) {
@@ -3056,7 +3073,7 @@ public class SpotifyConnectService extends Service {
         stopReceiverResources();
         if (worker != null) worker.interrupt();
         if (instance == this) instance = null;
-        if (wasRunning) postState("중지됨", false);
+        if (wasRunning) postState(tr(R.string.stopped), false);
         super.onDestroy();
     }
 

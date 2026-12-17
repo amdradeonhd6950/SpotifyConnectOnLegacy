@@ -4,11 +4,11 @@
 
 # Spotify Connect on Legacy
 
-[한국어](README.md) · **English**
+[한국어](README.md) · **English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md)
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.15 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+> **0.16 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
 
 ## Download
 
@@ -23,10 +23,10 @@ Both APKs require Spotify Soloist as a separate download. After installing the a
 
 ## Getting started
 
-1. Install the APK and import the Soloist file in **Device settings (기기 설정)**. Skip the import if you included Soloist in a personal build.
+1. Install the APK and import the Soloist file in **Device settings**. Skip the import if you included Soloist in a personal build.
 2. Set the name that should appear in Spotify Connect.
-3. Get your key from the [Spotify Soloist API Key page](https://developer.spotify.com/dashboard/soloist). Enter it manually or select **Scan API key QR code (QR 코드로 API 키 입력)**. This key is separate from Spotify Web API client credentials.
-4. Tap **Start Soloist receiver (Soloist 리시버 시작)**.
+3. Get your key from the [Spotify Soloist API Key page](https://developer.spotify.com/dashboard/soloist). Enter it manually or select **Scan API key QR code**. This key is separate from Spotify Web API client credentials.
+4. Tap **Start Soloist receiver**.
 5. In the Spotify app on the same network, open the device picker and select your receiver.
 
 A Spotify Premium account is required to obtain a Soloist key. Keep the key out of public issues, screenshots, and logs. See the [Spotify Soloist documentation](https://developer.spotify.com/documentation/soloist).
@@ -36,6 +36,10 @@ A Spotify Premium account is required to obtain a Soloist key. Keep the key out 
 Display a QR code containing the key as a single line of text on another screen. Open **Device settings → Scan API key QR code** and scan it. Tap **Start Soloist receiver** to save the populated key. The app scans on-device and does not save camera frames. Treat the QR code as a credential.
 
 On Android 6.0 (API 23) and later, the app encrypts the key using the Android Keystore. On older versions, it stores the key in private app storage. The app keeps the key out of its logs.
+
+## App language
+
+The app follows your **Device language** by default. Open **⋮ → Language** to select Korean, English, Japanese, Simplified Chinese, Traditional Chinese, or Spanish. Select **Device language** to follow Android again. If none of the device languages are supported, the app uses English.
 
 ## Features
 
@@ -53,6 +57,11 @@ On Android 6.0 (API 23) and later, the app encrypts the key using the Android Ke
 - A sleep timer that stops playback and the receiver at a specified time or after a set number of minutes
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
+
+## 0.16 Beta
+
+- Follow the device language by default or choose an app language from the overflow menu.
+- The app and README are available in Korean, English, Japanese, Simplified Chinese, Traditional Chinese, and Spanish.
 
 ## 0.15 Beta
 
@@ -90,7 +99,7 @@ On Android 6.0 (API 23) and later, the app encrypts the key using the Android Ke
 
 Download the appropriate Linux archive from the [official Spotify Soloist downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates). For Legacy32, use `soloist_release_arm32.tar.gz`. For Universal, check the active ABI shown under **Device settings** and download the matching ARM32 or ARM64 archive.
 
-Open **Device settings → Import Soloist for this device (이 기기의 Soloist 가져오기)** and select the downloaded `.tar.gz` or `.tar.gz.tar` file. The app reads the gzip header and extracts the executable without renaming the download. If you already unpacked the archive, you can also select the `soloist` executable directly.
+Open **Device settings → Import Soloist for this device** and select the downloaded `.tar.gz` or `.tar.gz.tar` file. The app reads the gzip header and extracts the executable without renaming the download. If you already unpacked the archive, you can also select the `soloist` executable directly.
 
 ## Build a personal APK with Soloist included
 
@@ -138,7 +147,7 @@ The build uses `minSdk 14`, `targetSdk 36`, and `compileSdk 37`.
 
 ## Sleep timer
 
-Start the receiver, then open **⋮ → Sleep timer (종료 타이머)**. Choose a clock time or a delay in minutes. A clock time that has already passed today is scheduled for tomorrow. Use the same menu to check or cancel the timer.
+Start the receiver, then open **⋮ → Sleep timer**. Choose a clock time or a delay in minutes. A clock time that has already passed today is scheduled for tomorrow. Use the same menu to check or cancel the timer.
 
 When the timer expires, the app pauses playback and stops the receiver. The device’s screen timeout then applies in dock mode as well.
 
@@ -148,7 +157,7 @@ The audio path is `Spotify Soloist → PulseAudio pipe sink → PCM FIFO → And
 
 The app first tries 44.1 kHz stereo 16-bit PCM, with 48 kHz as a fallback. Output passes through the Android audio mixer, so bit-perfect or lossless playback is not guaranteed. Startup and playback controls can respond more slowly on older processors.
 
-If you encounter an issue, open **View logs (로그 보기)** in the app. Check for account information or credentials before sharing logs.
+If you encounter an issue, open **View logs** in the app. Check for account information or credentials before sharing logs.
 
 ## Build from source
 

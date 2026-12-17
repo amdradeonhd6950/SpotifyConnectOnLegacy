@@ -57,7 +57,7 @@ final class VisualizerBenchmark {
     interface Listener {
         void onProgress(int seconds, int frames);
         void onMeasured(int frames, double fps);
-        void onFailed(String message);
+        void onFailed(int message);
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -70,7 +70,7 @@ final class VisualizerBenchmark {
 
     void start() {
         if (!RUNNING.compareAndSet(false, true)) {
-            listener.onFailed("이전 그래픽 측정이 종료되는 중입니다. 잠시 후 다시 시도하세요.");
+            listener.onFailed(R.string.graphics_busy);
             return;
         }
         Thread worker = new Thread(this::run, "GraphicsBenchmark");
@@ -88,7 +88,7 @@ final class VisualizerBenchmark {
             measureOffscreen();
         } catch (RuntimeException error) {
             Log.w("GraphicsBenchmark", "Offscreen OpenGL benchmark failed", error);
-            deliver(() -> listener.onFailed("이 기기에서 OpenGL ES 2.0 측정을 완료할 수 없습니다."));
+            deliver(() -> listener.onFailed(R.string.graphics_failed));
         } finally {
             RUNNING.set(false);
         }

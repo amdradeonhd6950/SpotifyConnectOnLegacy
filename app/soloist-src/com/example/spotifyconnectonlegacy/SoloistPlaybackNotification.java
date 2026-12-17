@@ -279,9 +279,10 @@ final class SoloistPlaybackNotification {
     }
 
     void apply(Notification.Builder builder, PendingIntent open) {
+        android.content.res.Resources strings = AppLanguage.resources(service);
         String displayTitle = title.isEmpty() ? "Spotify Connect on Legacy" : title;
         String details = artist.isEmpty() ? albumName : albumName.isEmpty() ? artist : artist + " · " + albumName;
-        if (details.isEmpty()) details = "Connect 기기 요청을 기다리는 중";
+        if (details.isEmpty()) details = strings.getString(R.string.connect_waiting);
         builder.setContentTitle(displayTitle).setContentText(details).setLargeIcon(artwork);
         if (!connected) {
             if (media != null) media.release();
@@ -292,9 +293,9 @@ final class SoloistPlaybackNotification {
         PendingIntent next = service.playbackAction(NEXT);
         PendingIntent toggle = service.playbackAction(playing ? PAUSE : PLAY);
         int playIcon = playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play;
-        String playLabel = playing ? "일시정지" : "재생";
+        String playLabel = playing ? strings.getString(R.string.pause) : strings.getString(R.string.play);
         if (media != null) {
-            media.apply(builder, open, previous, toggle, next, playIcon, playLabel);
+            media.apply(builder, open, previous, toggle, next, playIcon, playLabel, strings);
         }
         if (Build.VERSION.SDK_INT < 31) {
             if (previousIcon == null) {
@@ -310,7 +311,11 @@ final class SoloistPlaybackNotification {
             views.setImageViewBitmap(R.id.notification_previous, previousIcon);
             views.setImageViewBitmap(R.id.notification_toggle, playing ? pauseGlyph : playGlyph);
             views.setImageViewBitmap(R.id.notification_next, nextIcon);
+            views.setCharSequence(R.id.notification_previous, "setContentDescription",
+                    strings.getString(R.string.previous_track));
             views.setCharSequence(R.id.notification_toggle, "setContentDescription", playLabel);
+            views.setCharSequence(R.id.notification_next, "setContentDescription",
+                    strings.getString(R.string.next_track));
             views.setOnClickPendingIntent(R.id.notification_track_info, open);
             views.setOnClickPendingIntent(R.id.notification_previous, previous);
             views.setOnClickPendingIntent(R.id.notification_toggle, toggle);
@@ -324,7 +329,8 @@ final class SoloistPlaybackNotification {
         private MediaSession session;
 
         void apply(Notification.Builder builder, PendingIntent open, PendingIntent previous,
-                   PendingIntent toggle, PendingIntent next, int playIcon, String playLabel) {
+                   PendingIntent toggle, PendingIntent next, int playIcon, String playLabel,
+                   android.content.res.Resources strings) {
             if (session == null) {
                 session = new MediaSession(service, "SpotifySoloist");
                 session.setSessionActivity(open);
@@ -353,9 +359,9 @@ final class SoloistPlaybackNotification {
                     .build());
             builder.setVisibility(Notification.VISIBILITY_PUBLIC);
             if (Build.VERSION.SDK_INT >= 31) {
-                builder.addAction(android.R.drawable.ic_media_previous, "이전", previous)
+                builder.addAction(android.R.drawable.ic_media_previous, strings.getString(R.string.previous_track), previous)
                         .addAction(playIcon, playLabel, toggle)
-                        .addAction(android.R.drawable.ic_media_next, "다음", next)
+                        .addAction(android.R.drawable.ic_media_next, strings.getString(R.string.next_track), next)
                         .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
                                 .setShowActionsInCompactView(0, 1, 2));
             } else {

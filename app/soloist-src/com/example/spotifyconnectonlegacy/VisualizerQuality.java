@@ -2,16 +2,16 @@ package com.example.spotifyconnectonlegacy;
 
 /** Quality tiers chosen by the graphics benchmark. The frame limit is a separate preference. */
 enum VisualizerQuality {
-    STANDARD("기본", 24, 208),
-    BALANCED("균형", 30, 248),
-    SMOOTH("고성능", 60, 288);
+    STANDARD(R.string.quality_standard, 24, 208),
+    BALANCED(R.string.quality_balanced, 30, 248),
+    SMOOTH(R.string.quality_high, 60, 288);
 
     private static final int[] FRAME_LIMITS = {0, 15, 24, 30, 45, 60, 90, 120};
-    final String label;
+    final int label;
     final int fps;
     private final int bufferEdge;
 
-    VisualizerQuality(String label, int fps, int bufferEdge) {
+    VisualizerQuality(int label, int fps, int bufferEdge) {
         this.label = label;
         this.fps = fps;
         this.bufferEdge = bufferEdge;

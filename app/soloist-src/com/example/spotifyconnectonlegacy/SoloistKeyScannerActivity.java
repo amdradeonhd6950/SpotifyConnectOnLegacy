@@ -45,7 +45,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
     private static final int SCAN_INTERVAL_MS = 300;
     private static final int MAX_KEY_LENGTH = 4096;
     private static final String STATE_CAMERA_DENIED = "camera_denied";
-    private static final String SCAN_HINT = "API 키를 담은 QR 코드를 중앙에 맞춰 주세요.";
+    private android.content.res.Resources languageResources;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
@@ -67,6 +67,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        languageResources = AppLanguage.resources(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         cameraDenied = state != null && state.getBoolean(STATE_CAMERA_DENIED);
         buildScreen();
@@ -83,7 +84,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
         screen.setFitsSystemWindows(true);
 
         TextView title = new TextView(this);
-        title.setText("API 키 QR 코드 스캔");
+        title.setText(languageResources.getString(R.string.qr_title));
         title.setTextSize(20);
         title.setTextColor(0xFFFFFFFF);
         title.setPadding(dp(20), dp(14), dp(20), dp(14));
@@ -124,7 +125,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
         buttons.addView(action);
 
         Button cancel = new Button(this);
-        cancel.setText("취소");
+        cancel.setText(languageResources.getString(R.string.cancel));
         cancel.setOnClickListener(v -> finish());
         buttons.addView(cancel);
 
@@ -181,13 +182,13 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
     }
 
     private void showPermissionControls() {
-        status.setText("QR 코드를 스캔하려면 카메라 접근을 허용해 주세요.");
+        status.setText(languageResources.getString(R.string.qr_permission));
         if (cameraDenied) {
-            showAction("앱 설정 열기", () -> startActivity(
+            showAction(languageResources.getString(R.string.open_app_settings), () -> startActivity(
                     new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.fromParts("package", getPackageName(), null))));
         } else {
-            showAction("카메라 허용", this::requestCameraPermission);
+            showAction(languageResources.getString(R.string.allow_camera), this::requestCameraPermission);
         }
     }
 
@@ -209,7 +210,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
             Camera.CameraInfo info = new Camera.CameraInfo();
             int count = Camera.getNumberOfCameras();
             if (count == 0) {
-                status.setText("사용 가능한 카메라가 없습니다. API 키를 직접 입력하세요.");
+                status.setText(languageResources.getString(R.string.camera_unavailable));
                 action.setVisibility(View.GONE);
                 return;
             }
@@ -253,7 +254,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
             nextScanTime = 0;
             camera.startPreview();
             preview.setKeepScreenOn(true);
-            status.setText(SCAN_HINT);
+            status.setText(languageResources.getString(R.string.qr_hint));
             guide.setVisibility(View.VISIBLE);
             action.setVisibility(View.GONE);
             if (manualFocus) mainHandler.postDelayed(refocus, 350);
@@ -364,7 +365,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
                 finish();
                 return;
             }
-            status.setText("API 키 텍스트 한 줄을 담은 QR 코드를 사용하세요.");
+            status.setText(languageResources.getString(R.string.qr_single_line));
         }
         returnPreviewBuffer(source, buffer);
     }
@@ -394,8 +395,8 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
 
     private void showCameraError() {
         stopCamera();
-        status.setText("카메라를 열 수 없습니다. 다시 시도하거나 API 키를 직접 입력하세요.");
-        showAction("다시 시도", this::startCamera);
+        status.setText(languageResources.getString(R.string.camera_error));
+        showAction(languageResources.getString(R.string.retry), this::startCamera);
     }
 
     private void stopCamera() {

@@ -4,7 +4,7 @@ package com.example.spotifyconnectonlegacy;
 enum Wmp8Preset {
     BARS("Bars and Waves", 4, "Bars", "Ocean Mist", "Fire Storm", "Scope"),
     SPIKES("Spikes", 0, "Spike", "Amoeba"),
-    DOT_PLANE("Dot Plane", 0, "기본", "회전"),
+    DOT_PLANE("Dot Plane", 0, "Standard", "Rotation"),
     AMBIENCE("Ambience", new int[] {15, 17, 18, 19, 4, 20, 21, 22, 8, 23, 10, 11, 12, 13},
             "Random", "Swirl", "Warp", "Anon", "Falloff", "Water", "Bubble", "Dizzy",
             "Windmill", "Niagara", "Blender", "X Marks the Spot", "Down the Drain", "Thingus"),

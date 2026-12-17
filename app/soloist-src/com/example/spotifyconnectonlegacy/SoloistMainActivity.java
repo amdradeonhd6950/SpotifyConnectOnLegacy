@@ -36,7 +36,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Locale;
+
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -66,8 +66,8 @@ public class SoloistMainActivity extends Activity {
     private static final String DOCK_VIGNETTE_KEY = "dock_vignette";
     private static final String DOCK_TRANSPARENCY_KEY = "dock_transparency";
     private static final String DOCK_PANEL_TRANSPARENCY_KEY = "dock_panel_transparency";
-    private static final String[] DOCK_BACKGROUNDS = {"검정", "회색", "Afterimage",
-            "Alchemy · WMP 9 랜덤", "앨범아트 블러", "앨범아트 색상"};
+    private static final int[] DOCK_BACKGROUNDS = {R.string.black, R.string.gray, R.string.afterimage,
+            R.string.alchemy_random, R.string.artwork_blur, R.string.artwork_colors};
     private static final int DOCK_AFTERIMAGE = 2;
     private static final int DOCK_ALCHEMY = 3;
     private static final int DOCK_ALBUM_BLUR = 4;
@@ -206,7 +206,7 @@ public class SoloistMainActivity extends Activity {
                 receiverRunning = intent.getBooleanExtra(SpotifyConnectService.EXTRA_RUNNING, false);
                 updateDockKeepScreenOn();
                 startButton.setEnabled(!receiverRunning);
-                startButton.setText(receiverRunning ? "리시버 실행 중" : "Soloist 리시버 시작");
+                startButton.setText(receiverRunning ? tr(R.string.receiver_running) : tr(R.string.start_receiver));
                 if (receiverRunning) startSocketPolling();
                 else {
                     stopSocketPolling();
@@ -219,8 +219,16 @@ public class SoloistMainActivity extends Activity {
         }
     };
 
+    private android.content.res.Resources languageResources;
+
+    private String tr(int message, Object... args) {
+        return args.length == 0 ? languageResources.getString(message)
+                : languageResources.getString(message, args);
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        languageResources = AppLanguage.resources(this);
         if (Build.VERSION.SDK_INT >= 21) {
             Api21Window.applySystemBarColors(getWindow(), COLOR_BG, 0xFF000000);
         }
@@ -246,6 +254,20 @@ public class SoloistMainActivity extends Activity {
         dockFpsLimit = VisualizerQuality.normalizeFrameLimit(preferences.getInt(DOCK_FPS_LIMIT_KEY, 0));
         showDockFps = preferences.getBoolean(DOCK_FPS_OVERLAY_KEY, false);
         buildScreen();
+        DraftInputs draft = (DraftInputs) getLastNonConfigurationInstance();
+        if (draft != null) {
+            deviceNameInput.setText(draft.deviceName);
+            apiKeyInput.setText(draft.apiKey);
+            if (draft.importingSoloist) {
+                importingSoloist = true;
+                SOLOIST_IMPORTS.execute(() -> handler.post(() -> {
+                    if (destroyed) return;
+                    importingSoloist = false;
+                    updateFileStatus();
+                }));
+            }
+        }
+        SpotifyConnectService.refreshLanguage();
         if (savedInstanceState != null) {
             int savedScrollY = savedInstanceState.getInt(STATE_PAGE_SCROLL_Y, 0);
             if (savedScrollY > 0) pageScroll.post(() -> pageScroll.scrollTo(0, savedScrollY));
@@ -275,12 +297,12 @@ public class SoloistMainActivity extends Activity {
         receiverRunning = SpotifyConnectService.hasRunningReceiver();
         updateDockKeepScreenOn();
         startButton.setEnabled(!receiverRunning);
-        startButton.setText(receiverRunning ? "리시버 실행 중" : "Soloist 리시버 시작");
+        startButton.setText(receiverRunning ? tr(R.string.receiver_running) : tr(R.string.start_receiver));
         if (receiverRunning) {
-            statusView.setText("Soloist 리시버 상태를 확인하는 중…");
+            statusView.setText(tr(R.string.checking_receiver));
             startSocketPolling();
         } else if (wasRunning) {
-            statusView.setText("중지됨");
+            statusView.setText(tr(R.string.stopped));
             resetPlaybackProgress();
         }
     }
@@ -297,6 +319,24 @@ public class SoloistMainActivity extends Activity {
         }
         stopSocketPolling();
         super.onPause();
+    }
+
+    private static final class DraftInputs {
+        final String deviceName;
+        final String apiKey;
+        final boolean importingSoloist;
+
+        DraftInputs(String deviceName, String apiKey, boolean importingSoloist) {
+            this.deviceName = deviceName;
+            this.apiKey = apiKey;
+            this.importingSoloist = importingSoloist;
+        }
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() {
+        // Keep edits in memory across recreation, especially the unsaved API key.
+        return new DraftInputs(deviceNameInput.getText().toString(),
+                apiKeyInput.getText().toString(), importingSoloist);
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {
@@ -333,7 +373,7 @@ public class SoloistMainActivity extends Activity {
         brand.addView(icon, new LinearLayout.LayoutParams(dp(32), dp(36)));
         brand.addView(text("Spotify Connect", 19, 0xFFFFFFFF, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.ImageButton overflow = transportButton("메뉴", createOverflowIcon());
+        android.widget.ImageButton overflow = transportButton(tr(R.string.menu), createOverflowIcon());
         brand.addView(overflow, params(dp(48), dp(48)));
         overflow.setOnClickListener(this::showMainMenu);
         page.addView(brand);
@@ -362,24 +402,24 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams trackParams = params(-1, -2);
         trackParams.topMargin = dp(14);
         page.addView(trackCard, trackParams);
-        trackCard.addView(text("현재 재생", 12, COLOR_GREEN, true));
-        titleView = text("Spotify 앱에서 기기를 선택하세요", 20, 0xFFFFFFFF, true);
+        trackCard.addView(text(tr(R.string.now_playing), 12, COLOR_GREEN, true));
+        titleView = text(tr(R.string.select_spotify_device), 20, 0xFFFFFFFF, true);
         configureTitleMarquee(titleView);
         LinearLayout.LayoutParams titleParams = params(-1, -2);
         titleParams.topMargin = dp(8);
         trackCard.addView(titleView, titleParams);
-        artistView = text("아티스트 정보는 연결 후 표시됩니다", 15, 0xFFB3B3B3, false);
+        artistView = text(tr(R.string.artist_pending), 15, 0xFFB3B3B3, false);
         LinearLayout.LayoutParams artistParams = params(-1, -2);
         artistParams.topMargin = dp(5);
         trackCard.addView(artistView, artistParams);
-        albumView = text("앨범 정보 대기 중", 13, 0xFF808080, false);
+        albumView = text(tr(R.string.album_pending), 13, 0xFF808080, false);
         LinearLayout.LayoutParams albumParams = params(-1, -2);
         albumParams.topMargin = dp(3);
         trackCard.addView(albumView, albumParams);
 
         playbackProgress = new WaveProgressBar(this, COLOR_GREEN);
         playbackProgress.setMax(1000);
-        playbackProgress.setContentDescription("곡 재생 진행률");
+        playbackProgress.setContentDescription(tr(R.string.playback_progress));
         LinearLayout.LayoutParams progressParams = params(-1, dp(12));
         progressParams.topMargin = dp(16);
         trackCard.addView(playbackProgress, progressParams);
@@ -399,12 +439,12 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams transportParams = params(-1, dp(64));
         transportParams.topMargin = dp(6);
         trackCard.addView(transport, transportParams);
-        android.widget.ImageButton previous = transportButton("이전 곡",
+        android.widget.ImageButton previous = transportButton(tr(R.string.previous_track),
                 PlaybackIcons.load(this, R.drawable.transport_previous, 27));
         playIcon = PlaybackIcons.load(this, R.drawable.transport_play, 56);
         pauseIcon = PlaybackIcons.load(this, R.drawable.transport_pause, 56);
-        playPauseButton = transportButton("재생", playIcon);
-        android.widget.ImageButton next = transportButton("다음 곡",
+        playPauseButton = transportButton(tr(R.string.play), playIcon);
+        android.widget.ImageButton next = transportButton(tr(R.string.next_track),
                 PlaybackIcons.load(this, R.drawable.transport_next, 27));
         transport.addView(previous, params(dp(48), dp(48)));
         LinearLayout.LayoutParams centerControl = params(dp(64), dp(64));
@@ -422,14 +462,14 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams setupParams = params(-1, -2);
         setupParams.topMargin = dp(16);
         page.addView(setupCard, setupParams);
-        setupCard.addView(text("기기 설정", 15, 0xFFFFFFFF, true));
+        setupCard.addView(text(tr(R.string.device_settings), 15, 0xFFFFFFFF, true));
 
         deviceNameInput = new EditText(this);
         deviceNameInput.setSingleLine(true);
         deviceNameInput.setTextSize(15);
         deviceNameInput.setTextColor(0xFFFFFFFF);
         deviceNameInput.setHintTextColor(0xFF888888);
-        deviceNameInput.setHint("Spotify Connect에 표시할 이름");
+        deviceNameInput.setHint(tr(R.string.device_name_hint));
         deviceNameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         deviceNameInput.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
         deviceNameInput.setText(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
@@ -445,7 +485,7 @@ public class SoloistMainActivity extends Activity {
         apiKeyInput.setTextSize(14);
         apiKeyInput.setTextColor(0xFFFFFFFF);
         apiKeyInput.setHintTextColor(0xFF888888);
-        apiKeyInput.setHint("본인 Spotify Soloist API 키");
+        apiKeyInput.setHint(tr(R.string.api_key_hint));
         apiKeyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         apiKeyInput.setSaveEnabled(false);
         if (Build.VERSION.SDK_INT >= 26) {
@@ -458,7 +498,7 @@ public class SoloistMainActivity extends Activity {
         keyParams.topMargin = dp(8);
         setupCard.addView(apiKeyInput, keyParams);
 
-        Button scanKeyButton = smallButton("QR 코드로 API 키 입력");
+        Button scanKeyButton = smallButton(tr(R.string.scan_api_key));
         LinearLayout.LayoutParams scanKeyParams = params(-1, dp(44));
         scanKeyParams.topMargin = dp(6);
         setupCard.addView(scanKeyButton, scanKeyParams);
@@ -469,7 +509,7 @@ public class SoloistMainActivity extends Activity {
         keyHintParams.topMargin = dp(6);
         setupCard.addView(apiKeyHintView, keyHintParams);
 
-        deleteSavedKeyButton = smallButton("저장된 API 키 삭제");
+        deleteSavedKeyButton = smallButton(tr(R.string.delete_key));
         LinearLayout.LayoutParams deleteKeyParams = params(-1, dp(40));
         deleteKeyParams.topMargin = dp(6);
         setupCard.addView(deleteSavedKeyButton, deleteKeyParams);
@@ -479,9 +519,9 @@ public class SoloistMainActivity extends Activity {
                 SoloistApiKeyStore.clear(this);
                 apiKeyHintView.setText(apiKeyStorageHint());
                 deleteSavedKeyButton.setEnabled(false);
-                appendUiLog("저장된 Spotify Soloist API 키를 삭제했습니다.");
+                appendUiLog(tr(R.string.key_deleted));
             } catch (Exception error) {
-                showUiError("저장된 API 키를 삭제하지 못했습니다: " + error.getMessage());
+                showUiError(tr(R.string.key_delete_error, error.getMessage()));
             }
         });
 
@@ -490,7 +530,7 @@ public class SoloistMainActivity extends Activity {
         fileStatusParams.topMargin = dp(12);
         setupCard.addView(fileStatusView, fileStatusParams);
 
-        Button importCurrent = smallButton("이 기기의 Soloist 가져오기");
+        Button importCurrent = smallButton(tr(R.string.import_soloist));
         LinearLayout.LayoutParams importCurrentParams = params(-1, dp(46));
         importCurrentParams.topMargin = dp(8);
         setupCard.addView(importCurrent, importCurrentParams);
@@ -500,8 +540,8 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams otherAbiParams = params(-1, dp(44));
         otherAbiParams.topMargin = dp(6);
         setupCard.addView(otherAbiRow, otherAbiParams);
-        Button importArm64 = smallButton("ARM64 파일 바꾸기");
-        Button importArm32 = smallButton("ARM32 파일 바꾸기");
+        Button importArm64 = smallButton(tr(R.string.replace_arm64));
+        Button importArm32 = smallButton(tr(R.string.replace_arm32));
         otherAbiRow.addView(importArm64, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout.LayoutParams arm32Params = new LinearLayout.LayoutParams(0, -1, 1f);
         arm32Params.leftMargin = dp(6);
@@ -509,25 +549,24 @@ public class SoloistMainActivity extends Activity {
         importArm64.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM64));
         importArm32.setOnClickListener(v -> chooseSoloistFile(REQUEST_ARM32));
 
-        TextView importHint = text("Spotify에서 받은 .tar.gz 또는 .tar.gz.tar 파일을 그대로 선택하세요."
-                + " 압축을 푼 soloist 실행 파일도 가져올 수 있습니다.",
+        TextView importHint = text(tr(R.string.import_hint),
                 11, 0xFF888888, false);
         LinearLayout.LayoutParams importHintParams = params(-1, -2);
         importHintParams.topMargin = dp(7);
         setupCard.addView(importHint, importHintParams);
 
-        statusView = text("같은 Wi-Fi에서 Spotify 앱을 열고 이 기기를 선택하세요.", 13, 0xFFB3B3B3, false);
+        statusView = text(tr(R.string.same_wifi), 13, 0xFFB3B3B3, false);
         LinearLayout.LayoutParams statusParams = params(-1, -2);
         statusParams.topMargin = dp(14);
         page.addView(statusView, statusParams);
 
-        startButton = primaryButton("Soloist 리시버 시작");
+        startButton = primaryButton(tr(R.string.start_receiver));
         LinearLayout.LayoutParams startParams = params(-1, dp(52));
         startParams.topMargin = dp(12);
         page.addView(startButton, startParams);
         startButton.setOnClickListener(v -> startSoloist());
 
-        Button stopButton = smallButton("리시버 중지");
+        Button stopButton = smallButton(tr(R.string.stop_receiver));
         LinearLayout.LayoutParams stopParams = params(-1, dp(46));
         stopParams.topMargin = dp(8);
         page.addView(stopButton, stopParams);
@@ -535,7 +574,7 @@ public class SoloistMainActivity extends Activity {
             stopService(new Intent(this, SpotifyConnectService.class));
             receiverRunning = false;
             stopSocketPolling();
-            statusView.setText("리시버 중지 요청을 보냈습니다.");
+            statusView.setText(tr(R.string.stop_requested));
         });
 
         LinearLayout logCard = card();
@@ -545,32 +584,32 @@ public class SoloistMainActivity extends Activity {
         LinearLayout logHeader = new LinearLayout(this);
         logHeader.setGravity(Gravity.CENTER_VERTICAL);
         logCard.addView(logHeader, params(-1, dp(40)));
-        logHeader.addView(text("실행 로그", 14, 0xFFFFFFFF, true),
+        logHeader.addView(text(tr(R.string.run_logs), 14, 0xFFFFFFFF, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        Button clearLogs = smallButton("지우기");
+        Button clearLogs = smallButton(tr(R.string.clear));
         logHeader.addView(clearLogs, params(dp(76), dp(38)));
         clearLogs.setOnClickListener(v -> {
             SpotifyConnectService.clearLogs(this);
             localDiagnostics.setLength(0);
             displayLogs("");
         });
-        Button copyLogs = smallButton("복사");
+        Button copyLogs = smallButton(tr(R.string.copy));
         LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(dp(62), dp(38));
         copyParams.leftMargin = dp(6);
         logHeader.addView(copyLogs, copyParams);
         copyLogs.setOnClickListener(v -> {
             String logText = logsView == null ? "" : logsView.getText().toString();
-            if (logText.isEmpty() || "로그가 없습니다.".contentEquals(logText)) {
-                Toast.makeText(this, "복사할 로그가 없습니다.", Toast.LENGTH_SHORT).show();
+            if (logText.isEmpty() || tr(R.string.no_logs).contentEquals(logText)) {
+                Toast.makeText(this, tr(R.string.no_logs_copy), Toast.LENGTH_SHORT).show();
                 return;
             }
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("Soloist 실행 로그", logText));
-                Toast.makeText(this, "로그를 복사했습니다.", Toast.LENGTH_SHORT).show();
+                clipboard.setPrimaryClip(ClipData.newPlainText(tr(R.string.soloist_logs), logText));
+                Toast.makeText(this, tr(R.string.logs_copied), Toast.LENGTH_SHORT).show();
             }
         });
-        Button toggleLogs = primaryButton("로그 보기");
+        Button toggleLogs = primaryButton(tr(R.string.view_logs));
         LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(dp(92), dp(38));
         toggleParams.leftMargin = dp(6);
         logHeader.addView(toggleLogs, toggleParams);
@@ -594,7 +633,7 @@ public class SoloistMainActivity extends Activity {
         };
         logsScroll.setVisibility(View.GONE);
         logsScroll.setBackgroundDrawable(roundDrawable(COLOR_BG, dp(8)));
-        logsView = text("로그가 없습니다.", 11, 0xFFD1D5DB, false);
+        logsView = text(tr(R.string.no_logs), 11, 0xFFD1D5DB, false);
         logsView.setTypeface(Typeface.MONOSPACE);
         // Keep selection disabled so background log refreshes do not steal focus on
         // old Android; the header's copy button copies the complete visible log.
@@ -609,11 +648,11 @@ public class SoloistMainActivity extends Activity {
         toggleLogs.setOnClickListener(v -> {
             logsVisible = !logsVisible;
             logsScroll.setVisibility(logsVisible ? View.VISIBLE : View.GONE);
-            toggleLogs.setText(logsVisible ? "로그 숨기기" : "로그 보기");
+            toggleLogs.setText(logsVisible ? tr(R.string.hide_logs) : tr(R.string.view_logs));
             if (logsVisible) displayLogs(SpotifyConnectService.readLogs(this));
         });
 
-        TextView limitation = text("Android에서 실행하는 Soloist는 Spotify 공식 지원 대상이 아닙니다. Android 오디오 믹서는 16-bit PCM으로 출력하므로 무손실 bit-perfect 재생은 보장되지 않습니다.",
+        TextView limitation = text(tr(R.string.playback_limitation),
                 11, 0xFF888888, false);
         LinearLayout.LayoutParams limitationParams = params(-1, -2);
         limitationParams.topMargin = dp(14);
@@ -631,14 +670,15 @@ public class SoloistMainActivity extends Activity {
 
     private void showMainMenu(View anchor) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, "전체화면");
-        menu.getMenu().add(0, 2, 1, "비주얼라이저만 보기");
-        menu.getMenu().add(0, 3, 2, "도킹 배경");
-        menu.getMenu().add(0, 4, 3, "그래픽 성능 확인");
-        menu.getMenu().add(0, 5, 4, "비주얼라이저 설정");
-        menu.getMenu().add(0, 6, 5, "이퀄라이저");
-        menu.getMenu().add(0, 7, 6, "종료 타이머");
-        menu.getMenu().add(0, 8, 7, "QR 코드로 API 키 입력");
+        menu.getMenu().add(0, 1, 0, tr(R.string.fullscreen));
+        menu.getMenu().add(0, 2, 1, tr(R.string.visualizer_only));
+        menu.getMenu().add(0, 3, 2, tr(R.string.dock_background));
+        menu.getMenu().add(0, 4, 3, tr(R.string.graphics_test));
+        menu.getMenu().add(0, 5, 4, tr(R.string.visualizer_settings));
+        menu.getMenu().add(0, 6, 5, tr(R.string.equalizer));
+        menu.getMenu().add(0, 7, 6, tr(R.string.sleep_timer));
+        menu.getMenu().add(0, 8, 7, tr(R.string.scan_api_key));
+        menu.getMenu().add(0, 9, 8, tr(R.string.language));
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: enterDockMode(false); return true;
@@ -649,6 +689,7 @@ public class SoloistMainActivity extends Activity {
                 case 6: showEqualizerSettings(); return true;
                 case 7: showSleepTimer(); return true;
                 case 8: scanSoloistKey(); return true;
+                case 9: showLanguageSettings(); return true;
                 default: return false;
             }
         });
@@ -660,39 +701,53 @@ public class SoloistMainActivity extends Activity {
                 REQUEST_SOLOIST_KEY_QR);
     }
 
+    private void showLanguageSettings() {
+        int selected = AppLanguage.selection(this);
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.language));
+        dialog.addChoices(AppLanguage.choices(languageResources), selected, (picker, choice) -> {
+            picker.dismiss();
+            if (choice != selected) {
+                AppLanguage.select(this, choice);
+                recreate();
+            }
+        });
+        dialog.addCloseAction(tr(R.string.close));
+        dialog.show();
+    }
+
     private void showSleepTimer() {
         if (!SpotifyConnectService.hasRunningReceiver()) {
-            android.widget.Toast.makeText(this, "리시버를 시작한 뒤 종료 타이머를 설정하세요.",
+            android.widget.Toast.makeText(this, tr(R.string.sleep_requires_receiver),
                     android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
-        SettingsDialog dialog = new SettingsDialog(this, "종료 타이머");
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.sleep_timer));
         long endTime = SpotifyConnectService.receiverSleepEndTime();
-        if (endTime > 0L) dialog.addLabel("종료 예약 " + formatSleepEndTime(endTime), 0);
-        dialog.addChoices(new String[]{"시각으로 설정", "몇 분 후에 종료"}, -1, (picker, choice) -> {
+        if (endTime > 0L) dialog.addLabel(tr(R.string.sleep_scheduled, formatSleepEndTime(endTime)), 0);
+        dialog.addChoices(new String[]{tr(R.string.sleep_at_time), tr(R.string.sleep_after_minutes)}, -1, (picker, choice) -> {
             dialog.dismiss();
             if (choice == 0) chooseSleepTime();
             else chooseSleepMinutes();
         });
         if (endTime > 0L) {
-            dialog.addAction("예약 취소", false, view -> {
+            dialog.addAction(tr(R.string.cancel_schedule), false, view -> {
                 SpotifyConnectService.setReceiverSleepTimer(0L, false);
                 dialog.dismiss();
             });
         }
-        dialog.addCloseAction("닫기");
+        dialog.addCloseAction(tr(R.string.close));
         dialog.show();
     }
 
     @SuppressWarnings("deprecation")
     private void chooseSleepTime() {
-        SettingsDialog dialog = new SettingsDialog(this, "종료 시각");
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.sleep_time));
         android.widget.TimePicker picker = new android.widget.TimePicker(dialog.getContext());
         picker.setIs24HourView(android.text.format.DateFormat.is24HourFormat(this));
         dialog.addControl(picker, 0);
-        dialog.addLabel("이미 지난 시각은 다음 날로 예약됩니다.", 6);
-        dialog.addCloseAction("취소");
-        dialog.addAction("설정", true, view -> {
+        dialog.addLabel(tr(R.string.sleep_tomorrow), 6);
+        dialog.addCloseAction(tr(R.string.cancel));
+        dialog.addAction(tr(R.string.set), true, view -> {
             picker.clearFocus();
             setSleepTimer(nextSleepTime(java.util.Calendar.getInstance(),
                     picker.getCurrentHour(), picker.getCurrentMinute()), true);
@@ -716,16 +771,16 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void chooseSleepMinutes() {
-        SettingsDialog dialog = new SettingsDialog(this, "몇 분 후에 종료");
-        dialog.addLabel("재생을 종료할 때까지 남은 시간(분)", 0);
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.sleep_after_minutes));
+        dialog.addLabel(tr(R.string.sleep_delay_hint), 0);
         EditText input = new EditText(dialog.getContext());
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setSingleLine(true);
         input.setText("30");
         input.setSelectAllOnFocus(true);
         dialog.addControl(input, 4);
-        dialog.addCloseAction("취소");
-        dialog.addAction("설정", true, view -> {
+        dialog.addCloseAction(tr(R.string.cancel));
+        dialog.addAction(tr(R.string.set), true, view -> {
             int minutes;
             try {
                 minutes = Integer.parseInt(input.getText().toString().trim());
@@ -733,7 +788,7 @@ public class SoloistMainActivity extends Activity {
                 minutes = 0;
             }
             if (minutes <= 0) {
-                input.setError("1분 이상 입력하세요.");
+                input.setError(tr(R.string.minimum_minute));
                 return;
             }
             setSleepTimer(android.os.SystemClock.elapsedRealtime() + minutes * 60000L, false);
@@ -744,14 +799,16 @@ public class SoloistMainActivity extends Activity {
 
     private void setSleepTimer(long deadline, boolean wallClock) {
         boolean scheduled = SpotifyConnectService.setReceiverSleepTimer(deadline, wallClock);
-        String message = scheduled ? "종료 예약 " + formatSleepEndTime(SpotifyConnectService.receiverSleepEndTime())
-                : "리시버가 중지됐습니다.";
+        String message = scheduled ? tr(R.string.sleep_scheduled,
+                formatSleepEndTime(SpotifyConnectService.receiverSleepEndTime()))
+                : tr(R.string.receiver_has_stopped);
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private String formatSleepEndTime(long time) {
         java.util.Date date = new java.util.Date(time);
-        return android.text.format.DateFormat.getMediumDateFormat(this).format(date) + " "
+        return java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM,
+                languageResources.getConfiguration().locale).format(date) + " "
                 + android.text.format.DateFormat.getTimeFormat(this).format(date);
     }
 
@@ -759,8 +816,8 @@ public class SoloistMainActivity extends Activity {
         android.content.SharedPreferences preferences =
                 getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE);
         PlaybackEqualizer.Settings settings = new PlaybackEqualizer.Settings(preferences);
-        SettingsDialog dialog = new SettingsDialog(this, "9밴드 이퀄라이저");
-        android.widget.CheckBox enabled = dialog.addToggle("이퀄라이저 사용", settings.enabled, 0);
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.equalizer_nine));
+        android.widget.CheckBox enabled = dialog.addToggle(tr(R.string.enable_equalizer), settings.enabled, 0);
         int[] frequencies = PlaybackEqualizer.FREQUENCIES_HZ;
         int maxGain = PlaybackEqualizer.MAX_GAIN_DB;
         android.widget.SeekBar[] bands = new android.widget.SeekBar[frequencies.length];
@@ -783,10 +840,10 @@ public class SoloistMainActivity extends Activity {
             bands[band] = slider;
             dialog.addControl(slider, 0);
         }
-        dialog.addAction("평탄화", false, view -> {
+        dialog.addAction(tr(R.string.flatten_equalizer), false, view -> {
             for (android.widget.SeekBar band : bands) band.setProgress(maxGain);
         });
-        dialog.addAction("저장", true, view -> {
+        dialog.addAction(tr(R.string.save), true, view -> {
             android.content.SharedPreferences.Editor editor =
                     preferences.edit().putBoolean(PlaybackEqualizer.ENABLED, enabled.isChecked());
             for (int band = 0; band < bands.length; band++) {
@@ -803,22 +860,22 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void showVisualizerSettings() {
-        SettingsDialog dialog = new SettingsDialog(this, "비주얼라이저 설정");
-        dialog.addLabel("최대 FPS", 0);
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.visualizer_settings));
+        dialog.addLabel(tr(R.string.max_fps), 0);
         int[] limits = VisualizerQuality.frameLimits();
         String[] labels = new String[limits.length];
         int selected = 0;
         for (int index = 0; index < limits.length; index++) {
-            labels[index] = limits[index] == 0 ? "자동" : Integer.toString(limits[index]);
+            labels[index] = limits[index] == 0 ? tr(R.string.auto) : Integer.toString(limits[index]);
             if (limits[index] == dockFpsLimit) selected = index;
         }
         android.widget.RadioButton[] frameChoices = dialog.addChoiceGrid(labels, selected);
         for (int index = 1; index < limits.length; index++) {
             frameChoices[index].setContentDescription(labels[index] + " FPS");
         }
-        android.widget.CheckBox displayFps = dialog.addToggle("실시간 FPS 표시", showDockFps, 14);
-        dialog.addCloseAction("취소");
-        dialog.addAction("저장", true, view -> {
+        android.widget.CheckBox displayFps = dialog.addToggle(tr(R.string.live_fps), showDockFps, 14);
+        dialog.addCloseAction(tr(R.string.cancel));
+        dialog.addAction(tr(R.string.save), true, view -> {
             for (int index = 0; index < limits.length; index++) {
                 if (frameChoices[index].isChecked()) {
                     dockFpsLimit = limits[index];
@@ -844,22 +901,22 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void showGraphicsPerformance() {
-        SettingsDialog dialog = new SettingsDialog(this, "그래픽 성능 확인");
-        String testInfo = "OpenGL ES 2.0 · " + VisualizerBenchmark.WIDTH + " × "
-                + VisualizerBenchmark.HEIGHT + " · " + VisualizerBenchmark.DURATION_SECONDS + "초";
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.graphics_test));
+        String testInfo = tr(R.string.graphics_info, VisualizerBenchmark.WIDTH,
+                VisualizerBenchmark.HEIGHT, VisualizerBenchmark.DURATION_SECONDS);
         dialog.addLabel(testInfo, 0);
         android.widget.ProgressBar progress = new android.widget.ProgressBar(
                 dialog.getContext(), null, android.R.attr.progressBarStyleHorizontal);
         dialog.styleProgress(progress);
         progress.setMax(VisualizerBenchmark.DURATION_SECONDS);
         dialog.addControl(progress, 10);
-        TextView result = dialog.addLabel("그래픽 테스트 준비 중…", 6);
-        Button close = dialog.addAction("취소", false, view -> dialog.dismiss());
+        TextView result = dialog.addLabel(tr(R.string.graphics_preparing), 6);
+        Button close = dialog.addAction(tr(R.string.cancel), false, view -> dialog.dismiss());
         VisualizerBenchmark benchmark = new VisualizerBenchmark(new VisualizerBenchmark.Listener() {
             @Override public void onProgress(int seconds, int frames) {
                 if (!dialog.isShowing()) return;
                 progress.setProgress(seconds);
-                result.setText(String.format(Locale.getDefault(), "%d/%d초 · %,d프레임",
+                result.setText(tr(R.string.graphics_progress,
                         seconds, VisualizerBenchmark.DURATION_SECONDS, frames));
             }
 
@@ -873,21 +930,21 @@ public class SoloistMainActivity extends Activity {
                 progress.setProgress(progress.getMax());
                 int sdk = Build.VERSION.SDK_INT;
                 int targetFps = visualizerTargetFps();
-                String message = String.format(Locale.getDefault(), "%,d프레임 · 평균 %.1f FPS\n%s 등급 · 목표 최대 %d FPS",
-                        frames, fps, quality.label, targetFps);
+                String message = tr(R.string.graphics_result,
+                        frames, fps, tr(quality.label), targetFps);
                 if (sdk < 19) {
                     int webFps = quality.webFps(sdk, targetFps);
-                    message += "\nWMP 8 목표 최대 " + webFps + " FPS";
+                    message += "\n" + tr(R.string.graphics_wmp_target, webFps);
                 }
                 result.setText(message);
-                close.setText("닫기");
+                close.setText(tr(R.string.close));
             }
 
-            @Override public void onFailed(String message) {
+            @Override public void onFailed(int message) {
                 if (!dialog.isShowing()) return;
                 progress.setVisibility(View.GONE);
-                result.setText(message);
-                close.setText("닫기");
+                result.setText(tr(message));
+                close.setText(tr(R.string.close));
             }
         });
         dialog.setOnDismissListener(ignored -> {
@@ -907,10 +964,10 @@ public class SoloistMainActivity extends Activity {
             if (!isDockBackgroundAvailable(background)
                     || (dockVisualizerOnly && !isVisualizerBackground(background))) continue;
             Wmp8Preset effect = dockWmp8Effect(background);
-            names[background] = effect == null ? DOCK_BACKGROUNDS[background] : effect.displayName();
+            names[background] = effect == null ? tr(DOCK_BACKGROUNDS[background]) : effect.displayName();
             backgrounds.add(background);
         }
-        java.text.Collator korean = java.text.Collator.getInstance(Locale.KOREAN);
+        java.text.Collator korean = java.text.Collator.getInstance(java.util.Locale.KOREAN);
         java.util.Collections.sort(backgrounds, (left, right) -> {
             char first = names[left].charAt(0);
             char second = names[right].charAt(0);
@@ -933,7 +990,7 @@ public class SoloistMainActivity extends Activity {
             choices[index] = name;
         }
         SettingsDialog picker = new SettingsDialog(this,
-                dockVisualizerOnly ? "비주얼라이저 선택" : "도킹 배경");
+                dockVisualizerOnly ? tr(R.string.choose_visualizer) : tr(R.string.dock_background));
         picker.addChoices(choices, checked, (dialog, choice) -> {
             dialog.dismiss();
             int background = backgrounds.get(choice);
@@ -942,22 +999,24 @@ public class SoloistMainActivity extends Activity {
             else saveDockBackground(background, 0);
         });
         if (!dockVisualizerOnly) {
-            picker.addAction("비네팅 · 투명도", false, view -> {
+            picker.addAction(tr(R.string.vignette_opacity), false, view -> {
                 picker.dismiss();
                 chooseDockAppearance();
             });
         }
-        picker.addCloseAction("닫기");
+        picker.addCloseAction(tr(R.string.close));
         picker.show();
     }
 
     private void chooseWmp8Preset(int background, Wmp8Preset effect) {
         SettingsDialog picker = new SettingsDialog(this, effect.displayName());
-        picker.addChoices(effect.names, readWmp8Preset(effect), (dialog, choice) -> {
+        String[] labels = effect == Wmp8Preset.DOT_PLANE
+                ? new String[]{tr(R.string.quality_standard), tr(R.string.rotation)} : effect.names;
+        picker.addChoices(labels, readWmp8Preset(effect), (dialog, choice) -> {
             saveDockBackground(background, choice);
             dialog.dismiss();
         });
-        picker.addAction("뒤로", false, view -> {
+        picker.addAction(tr(R.string.back), false, view -> {
             picker.dismiss();
             chooseDockBackground();
         });
@@ -1014,16 +1073,16 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void chooseDockAppearance() {
-        SettingsDialog dialog = new SettingsDialog(this, "도킹 배경 효과");
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.dock_effects));
         android.widget.CheckBox vignette = dialog.addToggle(
-                "비네팅 · 화면 가장자리 어둡게", dockVignetteEnabled, 0);
+                tr(R.string.vignette), dockVignetteEnabled, 0);
         android.widget.SeekBar transparency = addDockTransparencySlider(
-                dialog, "배경 투명도", dockTransparency);
+                dialog, tr(R.string.background_transparency), dockTransparency);
         int initialPanelTransparency = getDockPanelTransparency();
         android.widget.SeekBar panelTransparency = addDockTransparencySlider(
-                dialog, "재생 패널 투명도", initialPanelTransparency);
-        dialog.addCloseAction("취소");
-        dialog.addAction("저장", true, view -> {
+                dialog, tr(R.string.panel_transparency), initialPanelTransparency);
+        dialog.addCloseAction(tr(R.string.cancel));
+        dialog.addAction(tr(R.string.save), true, view -> {
             dockVignetteEnabled = vignette.isChecked();
             dockTransparency = transparency.getProgress();
             android.content.SharedPreferences.Editor editor =
@@ -1088,7 +1147,7 @@ public class SoloistMainActivity extends Activity {
         dockVignette.setVisibility(!dockVisualizerOnly && dockVignetteEnabled ? View.VISIBLE : View.GONE);
         dockLayout.setVisibility(dockVisualizerOnly ? View.GONE : View.VISIBLE);
         dockContainer.setLongClickable(dockVisualizerOnly);
-        dockContainer.setContentDescription(dockVisualizerOnly ? "비주얼라이저. 길게 누르면 전체화면 옵션을 엽니다." : null);
+        dockContainer.setContentDescription(dockVisualizerOnly ? tr(R.string.visualizer_description) : null);
         boolean showBackdrop = dockMode && activityResumed && transparency < 100;
         Wmp8Preset effect = dockWmp8Effect(background);
         boolean rendering = showBackdrop && (visualizer || effect != null);
@@ -1225,9 +1284,9 @@ public class SoloistMainActivity extends Activity {
 
     private void showDockOptions() {
         String[] choices = dockVisualizerOnly
-                ? new String[] {"비주얼라이저 선택", "재생 화면 표시", "비주얼라이저 설정"}
-                : new String[] {"도킹 배경", "비주얼라이저만 보기", "비주얼라이저 설정"};
-        SettingsDialog options = new SettingsDialog(this, "전체화면 옵션");
+                ? new String[] {tr(R.string.choose_visualizer), tr(R.string.show_playback_screen), tr(R.string.visualizer_settings)}
+                : new String[] {tr(R.string.dock_background), tr(R.string.visualizer_only), tr(R.string.visualizer_settings)};
+        SettingsDialog options = new SettingsDialog(this, tr(R.string.fullscreen_options));
         options.addChoices(choices, -1, (dialog, choice) -> {
             dialog.dismiss();
             if (choice == 0) {
@@ -1242,7 +1301,7 @@ public class SoloistMainActivity extends Activity {
                 renderPlaybackProgress();
             }
         });
-        options.addCloseAction("닫기");
+        options.addCloseAction(tr(R.string.close));
         options.show();
     }
 
@@ -1323,7 +1382,7 @@ public class SoloistMainActivity extends Activity {
         fpsOverlay.addView(dockFpsView, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
         dockArtwork = new ImageView(this);
         dockArtwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        dockArtwork.setContentDescription("현재 곡 앨범아트. 길게 누르면 전체화면 옵션을 엽니다.");
+        dockArtwork.setContentDescription(tr(R.string.artwork_description));
         dockArtwork.setOnLongClickListener(view -> {
             showDockOptions();
             return true;
@@ -1358,10 +1417,10 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams buttonRow = params(-1, dp(68));
         buttonRow.topMargin = dp(8);
         dockControls.addView(buttons, buttonRow);
-        android.widget.ImageButton previous = transportButton("이전 곡",
+        android.widget.ImageButton previous = transportButton(tr(R.string.previous_track),
                 PlaybackIcons.load(this, R.drawable.transport_previous, 27));
-        dockPlayPause = transportButton("재생", playIcon);
-        android.widget.ImageButton next = transportButton("다음 곡",
+        dockPlayPause = transportButton(tr(R.string.play), playIcon);
+        android.widget.ImageButton next = transportButton(tr(R.string.next_track),
                 PlaybackIcons.load(this, R.drawable.transport_next, 27));
         buttons.addView(previous, new LinearLayout.LayoutParams(0, dp(48), 1f));
         buttons.addView(dockPlayPause, params(dp(68), dp(68)));
@@ -1385,7 +1444,7 @@ public class SoloistMainActivity extends Activity {
         if (dockTitle == null) return;
         setTrackTitle(dockTitle, titleView.getText());
         dockArtist.setText(artistView.getText());
-        dockAlbum.setText(currentAlbumName.isEmpty() ? "앨범 정보 없음" : currentAlbumName);
+        dockAlbum.setText(currentAlbumName.isEmpty() ? tr(R.string.album_unknown) : currentAlbumName);
         updateEnergyBlissTrack();
         updateSonyTrack();
     }
@@ -1417,7 +1476,7 @@ public class SoloistMainActivity extends Activity {
 
         dockNextArtwork = new ImageView(this);
         dockNextArtwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        dockNextArtwork.setContentDescription("다음 곡 앨범아트");
+        dockNextArtwork.setContentDescription(tr(R.string.next_artwork));
         dockNextCard.addView(dockNextArtwork, params(dp(44), dp(44)));
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -1425,7 +1484,7 @@ public class SoloistMainActivity extends Activity {
         detailsParams.leftMargin = dp(10);
         dockNextCard.addView(details, detailsParams);
 
-        details.addView(text("다음 곡", 10, COLOR_GREEN, true));
+        details.addView(text(tr(R.string.next_track), 10, COLOR_GREEN, true));
         dockNextTitle = text("", 14, 0xFFFFFFFF, true);
         dockNextArtist = text("", 11, 0xFFB3B3B3, false);
         configureTitleMarquee(dockNextTitle);
@@ -1507,7 +1566,7 @@ public class SoloistMainActivity extends Activity {
             exitDockMode();
         } else {
             lastDockBack = now;
-            Toast.makeText(this, "뒤로 버튼을 한 번 더 누르면 전체화면이 종료됩니다.",
+            Toast.makeText(this, tr(R.string.back_exit_fullscreen),
                     Toast.LENGTH_SHORT).show();
         }
     }
@@ -1521,6 +1580,7 @@ public class SoloistMainActivity extends Activity {
 
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        languageResources = AppLanguage.resources(this);
         if (dockMode) arrangeDock(configuration.orientation);
     }
 
@@ -1629,9 +1689,9 @@ public class SoloistMainActivity extends Activity {
         picker.setType("*/*");
         picker.addCategory(Intent.CATEGORY_OPENABLE);
         try {
-            startActivityForResult(Intent.createChooser(picker, "Spotify Soloist 파일 선택"), requestCode);
+            startActivityForResult(Intent.createChooser(picker, tr(R.string.choose_soloist_file)), requestCode);
         } catch (Exception error) {
-            showUiError("파일 선택기를 열 수 없습니다: " + error.getMessage());
+            showUiError(tr(R.string.file_picker_error, error.getMessage()));
         }
     }
 
@@ -1643,7 +1703,7 @@ public class SoloistMainActivity extends Activity {
                 if (scannedKey != null && !scannedKey.isEmpty()) {
                     apiKeyInput.setText(scannedKey);
                     apiKeyInput.setError(null);
-                    Toast.makeText(this, "API 키를 입력했습니다. 리시버 시작을 눌러 저장하세요.",
+                    Toast.makeText(this, tr(R.string.key_scanned),
                             Toast.LENGTH_SHORT).show();
                 }
             }
@@ -1656,13 +1716,13 @@ public class SoloistMainActivity extends Activity {
         String abi = arm64 ? "ARM64" : "ARM32";
         File target = new File(getFilesDir(), arm64 ? "soloist-arm64" : "soloist-arm32");
         importingSoloist = true;
-        fileStatusView.setText(abi + " Soloist 파일을 가져오는 중입니다.");
+        fileStatusView.setText(tr(R.string.importing_soloist, abi));
         SOLOIST_IMPORTS.execute(() -> {
             String errorMessage = null;
             try {
                 InputStream input = getContentResolver().openInputStream(uri);
-                if (input == null) throw new IOException("파일을 읽을 수 없습니다.");
-                SoloistFileImporter.install(input, target, arm64);
+                if (input == null) throw new IOException(tr(R.string.file_read_error));
+                SoloistFileImporter.install(input, target, arm64, languageResources);
             } catch (Exception error) {
                 errorMessage = error.getMessage();
                 if (errorMessage == null) errorMessage = error.getClass().getSimpleName();
@@ -1672,8 +1732,8 @@ public class SoloistMainActivity extends Activity {
                 if (destroyed) return;
                 importingSoloist = false;
                 updateFileStatus();
-                if (failure == null) appendUiLog(abi + " Soloist 실행 파일을 가져왔습니다.");
-                else showUiError("Soloist 파일 가져오기 실패: " + failure);
+                if (failure == null) appendUiLog(tr(R.string.imported_soloist, abi));
+                else showUiError(tr(R.string.import_error, failure));
             });
         });
     }
@@ -1681,15 +1741,13 @@ public class SoloistMainActivity extends Activity {
     private void startSoloist() {
         String cpuAbi = currentCpuAbi();
         if (!cpuAbi.startsWith("arm") && !cpuAbi.startsWith("armeabi")) {
-            String message = "이 앱의 Soloist 실행 파일은 ARM 기기용입니다. 현재 환경 ABI는 "
-                    + cpuAbi + "라서 Galaxy Nexus x86 에뮬레이터에서는 실행할 수 없습니다."
-                    + " 실제 ARMv7 기기에서 사용하거나 ARM 시스템 이미지로 에뮬레이터를 실행하세요.";
+            String message = tr(R.string.unsupported_cpu, cpuAbi);
             showUiError(message);
             return;
         }
         String name = deviceNameInput.getText().toString().replace('\n', ' ').replace('\r', ' ').trim();
         if (name.isEmpty()) {
-            deviceNameInput.setError("기기 이름을 입력하세요.");
+            deviceNameInput.setError(tr(R.string.device_name_required));
             return;
         }
         String enteredKey = apiKeyInput.getText().toString().trim();
@@ -1702,11 +1760,11 @@ public class SoloistMainActivity extends Activity {
                 key = SoloistApiKeyStore.read(this);
             }
         } catch (Exception error) {
-            showUiError("API 키를 안전하게 저장하거나 읽지 못했습니다: " + error.getMessage());
+            showUiError(tr(R.string.key_access_error, error.getMessage()));
             return;
         }
         if (key.isEmpty()) {
-            apiKeyInput.setError("본인의 Spotify Soloist API 키를 입력하거나 저장된 키를 사용하세요.");
+            apiKeyInput.setError(tr(R.string.key_required));
             return;
         }
         apiKeyHintView.setText(apiKeyStorageHint());
@@ -1714,7 +1772,7 @@ public class SoloistMainActivity extends Activity {
         boolean arm64 = isArm64App();
         File binary = new File(getFilesDir(), arm64 ? "soloist-arm64" : "soloist-arm32");
         if (!binary.isFile() && !hasBundledBinary(arm64)) {
-            statusView.setText("기기 설정에서 " + (arm64 ? "ARM64" : "ARM32") + " Soloist 파일을 가져오세요.");
+            statusView.setText(tr(R.string.import_required, arm64 ? "ARM64" : "ARM32"));
             return;
         }
         getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
@@ -1729,20 +1787,20 @@ public class SoloistMainActivity extends Activity {
             else startService(service);
             apiKeyInput.setText("");
             startButton.setEnabled(false);
-            statusView.setText("Soloist와 Android 오디오 경로를 초기화하는 중…");
+            statusView.setText(tr(R.string.initializing_audio));
         } catch (RuntimeException | LinkageError error) {
             startButton.setEnabled(true);
-            showUiError("리시버 서비스를 시작하지 못했습니다: " + error);
+            showUiError(tr(R.string.service_start_error, error));
         }
     }
 
     private String apiKeyStorageHint() {
         if (SoloistApiKeyStore.hasSavedKey(this)) {
-            return "API 키가 이 기기에 저장되어 있습니다. 입력란을 비워두면 저장된 키를 사용합니다.";
+            return tr(R.string.stored_key_hint);
         }
         return Build.VERSION.SDK_INT >= 23
-                ? "입력한 API 키는 Android Keystore로 암호화해 저장합니다."
-                : "입력한 API 키는 앱 전용 저장소에 보관합니다. Spotify for Developers에서 본인 키를 발급하세요.";
+                ? tr(R.string.key_keystore_hint)
+                : tr(R.string.key_private_hint);
     }
 
     private String currentCpuAbi() {
@@ -1774,10 +1832,10 @@ public class SoloistMainActivity extends Activity {
         boolean arm32Ready = arm32.isFile() || hasBundledBinary(false);
         String current = isArm64App() ? "ARM64" : "ARM32";
         boolean selectedReady = isArm64App() ? arm64Ready : arm32Ready;
-        fileStatusView.setText("현재 앱 ABI: " + current + " · "
-                + (selectedReady ? "Soloist 준비됨" : "해당 ABI 실행 파일 없음")
-                + "\nARM64: " + (arm64Ready ? "준비됨" : "없음")
-                + "    ARM32: " + (arm32Ready ? "준비됨" : "없음"));
+        fileStatusView.setText(tr(R.string.abi_status, current,
+                tr(selectedReady ? R.string.soloist_ready : R.string.abi_executable_missing),
+                tr(arm64Ready ? R.string.ready : R.string.missing),
+                tr(arm32Ready ? R.string.ready : R.string.missing)));
     }
 
     private void startSocketPolling() {
@@ -1813,7 +1871,7 @@ public class SoloistMainActivity extends Activity {
                 @Override public void onOpen(WebSocket socket, Response response) {
                     consecutiveWebSocketFailures = 0;
                     socket.send("{\"type\":\"command\",\"command\":\"get_auth_state\"}");
-                    appendUiLog("Soloist WebSocket에 연결했습니다.");
+                    appendUiLog(tr(R.string.websocket_connected));
                 }
 
                 @Override public void onMessage(WebSocket socket, String text) {
@@ -1822,7 +1880,7 @@ public class SoloistMainActivity extends Activity {
                         try {
                             handleSoloistEvent(new JSONObject(text));
                         } catch (Exception error) {
-                            appendUiLog("Soloist 상태 메시지를 읽을 수 없습니다: " + error.getMessage());
+                            appendUiLog(tr(R.string.websocket_message_error, error.getMessage()));
                         }
                     });
                 }
@@ -1831,8 +1889,7 @@ public class SoloistMainActivity extends Activity {
                     handler.post(() -> {
                         if (!clearDisconnectedSocket(socket)) return;
                         if (receiverRunning && ++consecutiveWebSocketFailures >= 5) {
-                            appendUiLog("Soloist WebSocket이 5회 연결되지 않았습니다: "
-                                    + error.getMessage());
+                            appendUiLog(tr(R.string.websocket_retry_error, error.getMessage()));
                             consecutiveWebSocketFailures = 0;
                         }
                     });
@@ -1843,7 +1900,7 @@ public class SoloistMainActivity extends Activity {
                 }
             });
         } catch (Exception error) {
-            appendUiLog("Soloist WebSocket 준비 오류: " + error.getMessage());
+            appendUiLog(tr(R.string.websocket_prep_error, error.getMessage()));
         }
     }
 
@@ -1886,11 +1943,11 @@ public class SoloistMainActivity extends Activity {
                 requestQueue();
             }
             if (loggedIn) {
-                statusView.setText("Spotify에 연결됨 · Spotify 앱에서 재생을 선택하세요.");
+                statusView.setText(tr(R.string.spotify_connected));
             } else if (SpotifyConnectService.isRestoringSoloistSession()) {
-                statusView.setText("저장된 Spotify 세션에 다시 연결하는 중…");
+                statusView.setText(tr(R.string.restoring_session));
             } else {
-                statusView.setText("같은 Wi-Fi의 Spotify 앱에서 이 기기를 선택해 페어링하세요.");
+                statusView.setText(tr(R.string.pair_spotify));
             }
         } else if ("playback_state".equals(type) || "track_changed".equals(type)) {
             JSONObject item = event.optJSONObject("item");
@@ -1907,9 +1964,18 @@ public class SoloistMainActivity extends Activity {
             trackPlaying = "playing".equals(state);
             if (!trackPlaying) freezePlaybackProgress();
             runOnUiThread(() -> {
-                statusView.setText("재생 상태: " + state);
+                statusView.setText(tr(R.string.playback_state, playbackLabel(state)));
                 updatePlayPauseAppearance();
             });
+        }
+    }
+
+    private String playbackLabel(String state) {
+        switch (state) {
+            case "playing": return tr(R.string.playing);
+            case "paused": return tr(R.string.paused);
+            case "stopped": return tr(R.string.stopped);
+            default: return state;
         }
     }
 
@@ -1922,11 +1988,11 @@ public class SoloistMainActivity extends Activity {
         LinearLayout.LayoutParams headingParams = params(-1, -2);
         headingParams.topMargin = dp(12);
         trackCard.addView(header, headingParams);
-        header.addView(text("다음 재생", 14, 0xFFFFFFFF, true),
+        header.addView(text(tr(R.string.up_next), 14, 0xFFFFFFFF, true),
                 new LinearLayout.LayoutParams(0, -2, 1f));
-        queueLimitButton = smallButton(queueLimit + "곡");
-        queueLimitButton.setContentDescription("다음 재생 곡 수 설정");
-        header.addView(queueLimitButton, params(dp(68), dp(44)));
+        queueLimitButton = smallButton(languageResources.getQuantityString(R.plurals.track_count, queueLimit, queueLimit));
+        queueLimitButton.setContentDescription(tr(R.string.queue_limit_settings));
+        header.addView(queueLimitButton, params(-2, dp(44)));
         queueLimitButton.setOnClickListener(v -> chooseQueueLimit());
 
         nextTrackRow = new LinearLayout(this);
@@ -1935,7 +2001,7 @@ public class SoloistMainActivity extends Activity {
         trackCard.addView(nextTrackRow, params(-1, -2));
         nextTrackArtwork = new ImageView(this);
         nextTrackArtwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        nextTrackArtwork.setContentDescription("다음 곡 앨범아트");
+        nextTrackArtwork.setContentDescription(tr(R.string.next_artwork));
         nextTrackRow.addView(nextTrackArtwork, params(dp(48), dp(48)));
         LinearLayout nextTrackDetails = new LinearLayout(this);
         nextTrackDetails.setOrientation(LinearLayout.VERTICAL);
@@ -1948,7 +2014,7 @@ public class SoloistMainActivity extends Activity {
         nextTrackArtist = text("", 12, 0xFFB3B3B3, false);
         nextTrackDetails.addView(nextTrackArtist, params(-1, -2));
 
-        queueView = text("재생 대기열을 기다리는 중", 13, 0xFFB3B3B3, false);
+        queueView = text(tr(R.string.queue_waiting), 13, 0xFFB3B3B3, false);
         queueView.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams queueParams = params(-1, -2);
         queueParams.topMargin = dp(6);
@@ -1956,18 +2022,18 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void chooseQueueLimit() {
-        SettingsDialog dialog = new SettingsDialog(this, "다음 재생 표시 곡 수");
-        dialog.addLabel("표시할 곡 수를 입력하세요 (1~" + MAX_QUEUE_LIMIT + "곡).", 0);
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.queue_limit_title));
+        dialog.addLabel(tr(R.string.queue_limit_hint, MAX_QUEUE_LIMIT), 0);
         EditText input = new EditText(dialog.getContext());
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setContentDescription("표시할 곡 수");
+        input.setContentDescription(tr(R.string.queue_count_label));
         input.setText(Integer.toString(queueLimit));
         input.selectAll();
         dialog.styleInput(input);
         dialog.addControl(input, 10);
-        dialog.addCloseAction("취소");
-        dialog.addAction("저장", true, view -> {
+        dialog.addCloseAction(tr(R.string.cancel));
+        dialog.addAction(tr(R.string.save), true, view -> {
             int limit;
             try {
                 limit = Integer.parseInt(input.getText().toString().trim());
@@ -1975,13 +2041,13 @@ public class SoloistMainActivity extends Activity {
                 limit = 0;
             }
             if (limit < 1 || limit > MAX_QUEUE_LIMIT) {
-                input.setError("1~" + MAX_QUEUE_LIMIT + " 사이의 숫자를 입력하세요.");
+                input.setError(tr(R.string.queue_count_error, MAX_QUEUE_LIMIT));
                 return;
             }
             queueLimit = limit;
             getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
                     .edit().putInt(QUEUE_LIMIT_KEY, limit).apply();
-            queueLimitButton.setText(limit + "곡");
+            queueLimitButton.setText(languageResources.getQuantityString(R.plurals.track_count, limit, limit));
             showQueue(upcomingQueue);
             requestQueue();
             dialog.dismiss();
@@ -2025,7 +2091,7 @@ public class SoloistMainActivity extends Activity {
                 JSONObject decorations = item.optJSONObject("decorations");
                 JSONObject identity = decorations == null ? null : decorations.optJSONObject("identity");
                 String title = identity == null ? "" : identity.optString("name", "");
-                if (title.isEmpty()) title = "제목 정보 없음";
+                if (title.isEmpty()) title = tr(R.string.title_unknown);
                 String artists = trackArtists(item, decorations);
                 if (++displayed == 1) {
                     nextTrackRow.setVisibility(View.VISIBLE);
@@ -2045,8 +2111,8 @@ public class SoloistMainActivity extends Activity {
         updateNextTrackArtwork(cover);
         updateDockNextTrack();
         queueView.setVisibility(displayed == 1 ? View.GONE : View.VISIBLE);
-        queueView.setText(upcoming == null ? "재생 대기열을 기다리는 중"
-                : displayed == 0 ? "대기 중인 곡이 없습니다." : rows.toString());
+        queueView.setText(upcoming == null ? tr(R.string.queue_waiting)
+                : displayed == 0 ? tr(R.string.queue_empty) : rows.toString());
     }
 
     private static String nextTrackCover(JSONObject decorations) {
@@ -2115,9 +2181,9 @@ public class SoloistMainActivity extends Activity {
         if (!playbackStatus.isEmpty()) trackPlaying = "playing".equals(playbackStatus);
         runOnUiThread(() -> {
             updatePlayPauseAppearance();
-            setTrackTitle(titleView, finalTitle.isEmpty() ? "제목 정보 없음" : finalTitle);
-            artistView.setText(finalArtists.isEmpty() ? "아티스트 정보 없음" : finalArtists);
-            albumView.setText(finalAlbum.isEmpty() ? playbackStatus : finalAlbum);
+            setTrackTitle(titleView, finalTitle.isEmpty() ? tr(R.string.title_unknown) : finalTitle);
+            artistView.setText(finalArtists.isEmpty() ? tr(R.string.artist_unknown) : finalArtists);
+            albumView.setText(finalAlbum.isEmpty() ? playbackLabel(playbackStatus) : finalAlbum);
             currentAlbumName = finalAlbum;
             updateDockNowPlaying();
             if (!finalCover.isEmpty() && !finalCover.equals(artworkUrl)) loadArtwork(finalCover);
@@ -2127,7 +2193,7 @@ public class SoloistMainActivity extends Activity {
                 artworkView.setImageDrawable(roundDrawable(COLOR_CARD, dp(12)));
                 updateDockArtwork();
             }
-            if (!playbackStatus.isEmpty()) statusView.setText("Soloist · " + playbackStatus);
+            if (!playbackStatus.isEmpty()) statusView.setText(tr(R.string.playback_state, playbackLabel(playbackStatus)));
         });
     }
 
@@ -2176,7 +2242,7 @@ public class SoloistMainActivity extends Activity {
         if (dockMode && dockProgress != null) {
             dockProgress.setProgress(progress);
             dockProgress.setMoving(!dockVisualizerOnly && moving);
-            dockProgress.setContentDescription("곡 재생 진행률 " + elapsed + " / " + duration);
+            dockProgress.setContentDescription(tr(R.string.progress_description, elapsed, duration));
             dockProgress.invalidate();
             dockElapsedTime.setText(elapsed);
             dockDurationTime.setText(duration);
@@ -2251,7 +2317,7 @@ public class SoloistMainActivity extends Activity {
                 artworkView.setImageBitmap(bitmap);
                 updateDockArtwork();
             } else if (error != null) {
-                appendUiLog("앨범 아트 다운로드 실패: " + error);
+                appendUiLog(tr(R.string.artwork_download_error, error));
             }
         });
     }
@@ -2259,7 +2325,7 @@ public class SoloistMainActivity extends Activity {
     private void sendCommand(String command) {
         WebSocket socket = webSocket;
         if (socket == null) {
-            statusView.setText("Soloist 연결을 기다리는 중입니다.");
+            statusView.setText(tr(R.string.waiting_soloist));
             return;
         }
         socket.send("{\"type\":\"command\",\"command\":\"" + command + "\"}");
@@ -2278,7 +2344,7 @@ public class SoloistMainActivity extends Activity {
             if (text.length() > 0) text.append('\n');
             text.append(localDiagnostics);
         }
-        String updatedLog = text.length() == 0 ? "로그가 없습니다." : text.toString();
+        String updatedLog = text.length() == 0 ? tr(R.string.no_logs) : text.toString();
         if (updatedLog.contentEquals(logsView.getText())) return;
         int previousScrollY = logsScroll == null ? 0 : logsScroll.getScrollY();
         logsView.setText(updatedLog);
@@ -2359,7 +2425,7 @@ public class SoloistMainActivity extends Activity {
             dockSonyVisualizer.setPlayback(currentPlaybackPosition(), trackPlaying);
         }
         Bitmap icon = trackPlaying ? pauseIcon : playIcon;
-        String label = trackPlaying ? "일시정지" : "재생";
+        String label = trackPlaying ? tr(R.string.pause) : tr(R.string.play);
         playPauseButton.setImageBitmap(icon);
         playPauseButton.setContentDescription(label);
         if (dockPlayPause != null) {

@@ -4,11 +4,11 @@
 
 # Spotify Connect on Legacy
 
-**한국어** · [English](README.en.md)
+**한국어** · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md)
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.15 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+> **0.16 Beta.** Android 4.0~17(API 14~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
 
 ## 다운로드
 
@@ -37,6 +37,10 @@ Soloist 키 발급에는 Premium 계정이 필요합니다. 키는 비밀번호�
 
 Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 저장합니다. 그보다 오래된 Android에서는 앱 전용 내부 저장소에 저장합니다. 앱 로그에는 키를 기록하지 않습니다.
 
+## 앱 언어
+
+기본 설정은 **기기 언어**입니다. 앱 화면 오른쪽 위의 **⋮ → 언어**에서 한국어, 영어, 일본어, 중국어 간체, 중국어 번체, 스페인어 중 하나를 선택할 수 있습니다. **기기 언어**를 선택하면 Android 설정을 다시 따릅니다. 지원 언어를 찾을 수 없으면 영어로 표시합니다.
+
 ## 기능
 
 - Spotify Connect 기기로 표시할 이름 설정
@@ -53,6 +57,11 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - 지정 시각 또는 지정한 분 수 뒤에 재생과 리시버를 중지하는 종료 타이머
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
+
+## 0.16 Beta 변경 사항
+
+- 기기 언어 자동 적용과 점 세 개 메뉴의 언어 선택을 추가했습니다.
+- 앱과 README에 한국어, 영어, 일본어, 중국어 간체·번체, 스페인어를 제공합니다.
 
 ## 0.15 Beta 변경 사항
 

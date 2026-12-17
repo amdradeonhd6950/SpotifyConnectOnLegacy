@@ -49,7 +49,7 @@
         android:layout_width="40dp"
         android:layout_height="48dp"
         android:scaleType="centerInside"
-        android:contentDescription="이전"
+        android:contentDescription="@string/previous_track"
         android:src="@android:drawable/ic_media_previous" />
 
     <ImageView
@@ -57,7 +57,7 @@
         android:layout_width="40dp"
         android:layout_height="48dp"
         android:scaleType="centerInside"
-        android:contentDescription="재생"
+        android:contentDescription="@string/play"
         android:src="@android:drawable/ic_media_play" />
 
     <ImageView
@@ -65,6 +65,6 @@
         android:layout_width="40dp"
         android:layout_height="48dp"
         android:scaleType="centerInside"
-        android:contentDescription="다음"
+        android:contentDescription="@string/next_track"
         android:src="@android:drawable/ic_media_next" />
 </LinearLayout>

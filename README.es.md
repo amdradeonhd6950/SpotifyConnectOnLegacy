@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="app/src/main/res/mipmap-xxxhdpi/cassette_launcher.png" alt="Icono de Spotify Connect on Legacy" width="112">
+</p>
+
+# Spotify Connect on Legacy
+
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Español**
+
+Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
+
+> **0.16 Beta.** Compatible con dispositivos ARM con Android 4.0–17 (API 14–37). La reproducción depende del kernel, los controladores de audio y la ABI del entorno. Spotify no ofrece soporte oficial para Soloist en Android.
+
+## Descarga
+
+Descarga un APK firmado desde [GitHub Releases](https://github.com/amdradeonhd6950/SpotifyConnectOnLegacy/releases). Ambas variantes requieren descargar Spotify Soloist por separado e importarlo desde **Ajustes del dispositivo**.
+
+| APK | ABI compatibles |
+| --- | --- |
+| `app-universal-release.apk` | ARM32, ARM64 |
+| `app-legacy32-release.apk` | ARM32 |
+
+## Primeros pasos
+
+1. Instala el APK y abre **Ajustes del dispositivo → Importar Soloist para este dispositivo**. Elige el archivo Linux `.tar.gz` o `.tar.gz.tar` de la [página oficial](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates) sin cambiarle el nombre. También puedes seleccionar el ejecutable `soloist` extraído.
+2. Para Legacy32, usa `soloist_release_arm32.tar.gz`. En Universal, consulta la ABI activa en **Ajustes del dispositivo** y elige el archivo para ARM32 o ARM64.
+3. Define el nombre visible en Spotify Connect. Obtén tu clave en la [página de claves de Spotify Soloist](https://developer.spotify.com/dashboard/soloist) e introdúcela a mano o usa **Escanear QR de la clave de API**. El código debe contener la clave en una sola línea.
+4. Pulsa **Iniciar receptor Soloist** para guardar la clave. Abre el selector de dispositivos de Spotify en la misma red Wi-Fi y elige el nombre de tu receptor.
+
+Se necesita Spotify Premium para solicitar una clave de Soloist. Es distinta de las credenciales de cliente de Spotify Web API. Evita publicar la clave o su QR en capturas y registros. El escaneo se hace en el dispositivo y las imágenes de la cámara no se guardan. Desde Android 6.0, la clave se cifra con Android Keystore. En versiones anteriores se guarda en el almacenamiento privado de la aplicación.
+
+## Idioma de la aplicación
+
+La aplicación sigue el **Idioma del dispositivo** de forma predeterminada. En **⋮ → Idioma** puedes elegir español, coreano, inglés, japonés, chino simplificado o chino tradicional. Selecciona **Idioma del dispositivo** para volver a seguir el ajuste de Android. Si ninguno de los idiomas del dispositivo está disponible, se muestra en inglés.
+
+## Funciones
+
+- Información de la pista, carátula, posición de reproducción, cola y controles en la aplicación y en las notificaciones de Android.
+- Modo acoplado vertical u horizontal, visualización a pantalla completa y transparencia ajustable para el fondo y el panel de reproducción.
+- Afterimage, efectos de WMP 8, Alchemy y Rhythm and Waves de WMP 9, Energy Bliss de WMP 10 y siete temas de Sony Visualizer más Random.
+- Prueba de OpenGL ES 2.0 de unos 10 segundos, límite de FPS configurable, contador en tiempo real y ecualizador de nueve bandas entre 60 Hz y 12 kHz.
+- Reconexión al recuperarse la red y restauración del volumen de Spotify Connect. Inicio directo de Soloist y PulseAudio en ARM64 con Android 8–9.
+
+## Modo acoplado y temporizador de apagado
+
+Desde **⋮** se puede abrir **Pantalla completa**, **Solo visualizador** o **Prueba de rendimiento gráfico**. Mantén pulsada la carátula o el visualizador para ver las opciones de pantalla completa. Pulsa Atrás dos veces para salir. Algunos efectos WMP proceden de una [adaptación pública](https://github.com/ryancircelli/wmp-legacy-visualizers). El renderizador original de Sony funciona en ARM32. En equipos ARM64 compatibles con aplicaciones de 32 bits, instala también Legacy32 firmado con la misma clave y elige **Fondo del modo acoplado → Sony Visualizer**. No hace falta iniciar otro receptor.
+
+Tras iniciar el receptor, abre **⋮ → Temporizador de apagado** para elegir una hora o una demora en minutos. Si la hora de hoy ya pasó, se programa para mañana. Al vencer, se pausa la música y se detiene el receptor.
+
+## Compilar desde el código fuente
+
+Instala Git LFS, clona el repositorio y ejecuta `git lfs pull` en la raíz. Abre el proyecto en Android Studio para configurar el SDK y ejecuta el wrapper de Gradle desde la raíz. El APK predeterminado se genera sin el ejecutable de Soloist. El proyecto usa `minSdk 14`, `targetSdk 36` y `compileSdk 37`. x86 queda fuera de las ABI admitidas. Las variantes Legacy32 y Universal pueden coexistir en el mismo dispositivo.
+
+```powershell
+.\gradlew.bat :app:assembleUniversalDebug
+.\gradlew.bat :app:assembleLegacy32Debug
+.\gradlew.bat :app:assembleUniversalRelease :app:assembleLegacy32Release
+```
+
+Los APK de depuración se generan en `app/build/outputs/apk/<variant>/debug/`.
+
+### Compilación personal con Soloist incluido
+
+Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates) y guárdalo en `local-soloist/` en la raíz del proyecto bajo el nombre `soloist-arm32` o `soloist-arm64`. Para utilizar Universal con ambas ABI, incluye los dos ejecutables. Conserva la documentación de licencia junto al archivo original. No redistribuyas los APK personales ni el contenido de `local-soloist/`.
+
+```powershell
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleLegacy32Debug
+.\gradlew.bat "-PincludeLocalSoloist=true" :app:assembleUniversalDebug
+```
+
+## Audio y limitaciones
+
+`Spotify Soloist → PulseAudio pipe sink → PCM FIFO → Android AudioTrack`. La salida intenta usar PCM estéreo de 16 bits a 44,1 kHz y recurre a 48 kHz si hace falta. El mezclador de Android no garantiza una salida bit a bit. Si hay un problema, abre **Ver registro** y comprueba que no contenga credenciales ni datos de cuenta antes de compartirlo.
+
+## Historial de cambios
+
+- 0.16 Beta – Detección del idioma del dispositivo y selector de seis idiomas. Documentación disponible en los mismos seis idiomas.
+- 0.15 Beta – Decodificador gzip incluido e importación directa de `.tar.gz.tar`. Una descarga incompleta conserva el ejecutable anterior.
+- 0.14 Beta – Importación de Soloist desde la aplicación, verificación de ABI, mejoras de enlaces en Android 4.x, arranque con PRoot en Android 10 y posteriores, e iconos compatibles con dispositivos antiguos.
+- 0.13 Beta – Correcciones de Energy Bliss y los ajustes del modo acoplado en Android 4.0.3. El ejecutable de Soloist se separó del APK predeterminado.
+- 0.12 Beta – Mejoras de HTTPS para carátulas en Android 4.0 y audio PulseAudio en kernels sin `memfd`.
+- 0.11 Beta – Entrada de la clave mediante un código QR escaneado con la cámara.
+- 0.10 Beta – Corrección de la codificación TAR en Alpine y nuevos efectos Rhythm and Waves y temas de Sony.
+
+## Spotify Soloist y marcas
+
+Este proyecto es independiente de Spotify y no cuenta con su respaldo. Spotify Soloist es software de Spotify y su uso y distribución están sujetos a sus condiciones y [directrices oficiales](https://developer.spotify.com/documentation/soloist).
