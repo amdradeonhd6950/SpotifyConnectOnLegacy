@@ -8,7 +8,7 @@
 
 Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
 
-> **0.18 Beta.** Compatible con dispositivos ARM con Android 4.0–17 (API 14–37). La reproducción depende del kernel, los controladores de audio y la ABI del entorno. Spotify no ofrece soporte oficial para Soloist en Android.
+> **0.17 Beta.** Compatible con dispositivos ARM con Android 4.0–17 (API 14–37). La reproducción depende del kernel, los controladores de audio y la ABI del entorno. Spotify no ofrece soporte oficial para Soloist en Android.
 
 ## Descarga
 
@@ -73,12 +73,11 @@ Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.co
 
 ## Historial de cambios
 
-- 0.18 Beta – Ahora se puede desplegar el historial de versiones anteriores en el README.
+- 0.17 Beta – Se optimizaron la mezcla de píxeles, el análisis de audio, el renderizado del agua y la programación de fotogramas del visualizador.
 
 <details>
 <summary>Ver cambios de versiones anteriores</summary>
 
-- 0.17 Beta – Se optimizaron la mezcla de píxeles, el análisis de audio, el renderizado del agua y la programación de fotogramas del visualizador.
 - 0.16 Beta – Detección del idioma del dispositivo y selector de seis idiomas. Documentación disponible en los mismos seis idiomas.
 - 0.15 Beta – Decodificador gzip incluido e importación directa de `.tar.gz.tar`. Una descarga incompleta conserva el ejecutable anterior.
 - 0.14 Beta – Importación de Soloist desde la aplicación, verificación de ABI, mejoras de enlaces en Android 4.x, arranque con PRoot en Android 10 y posteriores, e iconos compatibles con dispositivos antiguos.
