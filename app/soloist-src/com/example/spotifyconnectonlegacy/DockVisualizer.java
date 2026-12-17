@@ -24,6 +24,7 @@ final class DockVisualizer extends View {
             0xFF66DAFF, 0xFF933EFF, 0xFFFF4B83, 0xFFFFB45E, 0xFF55F2AF, 0xFF4D73FF
     };
 
+    private final int[] framePalette = new int[PALETTE.length];
     private static volatile boolean capturing;
     private static volatile VisualizerPcm pcmCapture;
     // The timestamp and three 8-bit band levels are published atomically.
@@ -325,13 +326,9 @@ final class DockVisualizer extends View {
         void request() {
             if (pending || waitingForAudio || !isShown() || getWindowVisibility() != VISIBLE) return;
             long now = System.nanoTime();
-            long frameAt = nextFrameAt == 0 ? now : nextFrameAt;
-            long late = now - frameAt;
-            if (late > 3_000_000L) {
-                long missedSlots = 1 + (late - 1) / frameIntervalNanos;
-                frameAt += missedSlots * frameIntervalNanos;
-            }
-            due = frameAt;
+            // Start late work immediately. A missed deadline should not add another
+            // frame of idle time or queue a burst of catch-up frames.
+            due = nextFrameAt == 0 || now - nextFrameAt > 3_000_000L ? now : nextFrameAt;
             long delay = Math.max(0L, due - now);
             nextFrameAt = due + frameIntervalNanos;
             pending = true;
@@ -473,8 +470,9 @@ final class DockVisualizer extends View {
             float maxWobble = 1.20f + mid * 0.42f + treble * 0.28f;
             float strokeMargin = (3f + pulse * 8f) * 0.5f;
             float contourRadius = Math.max(0f, halfSide - strokeMargin) / (outerStrand * maxWobble);
-            drawContours(canvas, cx, cy, Math.min(radius, contourRadius), now);
-            drawSparks(canvas, cx, cy, Math.min(radius, Math.max(0f, halfSide - 2f)), now);
+            updatePalette(now);
+            drawContours(canvas, cx, cy, Math.min(radius, contourRadius));
+            drawSparks(canvas, cx, cy, Math.min(radius, Math.max(0f, halfSide - 2f)));
         }
         Bitmap previous = history;
         history = frame;
@@ -505,7 +503,7 @@ final class DockVisualizer extends View {
         }
     }
 
-    private void drawContours(Canvas canvas, float cx, float cy, float radius, long now) {
+    private void drawContours(Canvas canvas, float cx, float cy, float radius) {
         ink.setStyle(Paint.Style.STROKE);
         for (int strand = 0; strand < 5; strand++) {
             double twist = angle + strand * 1.256637;
@@ -532,7 +530,7 @@ final class DockVisualizer extends View {
                 else trace.lineTo(x, y);
             }
             trace.close();
-            ink.setColor(paletteColor(now, strand));
+            ink.setColor(framePalette[strand]);
             ink.setAlpha(28 + (int) (pulse * 42));
             ink.setStrokeWidth(3f + pulse * 8f);
             canvas.drawPath(trace, ink);
@@ -542,7 +540,7 @@ final class DockVisualizer extends View {
         }
     }
 
-    private void drawSparks(Canvas canvas, float cx, float cy, float radius, long now) {
+    private void drawSparks(Canvas canvas, float cx, float cy, float radius) {
         ink.setStyle(Paint.Style.FILL);
         int count = 8 + (int) (treble * 22 + pulse * 12);
         for (int i = 0; i < count; i++) {
@@ -551,21 +549,22 @@ final class DockVisualizer extends View {
                     * Math.abs((float) Math.sin(theta * 2.7 + angle * 3f)));
             float x = cx + distance * (float) Math.cos(theta);
             float y = cy + distance * (float) Math.sin(theta);
-            ink.setColor(paletteColor(now, i));
+            ink.setColor(framePalette[i % framePalette.length]);
             ink.setAlpha(78 + (int) (treble * 140));
             canvas.drawCircle(x, y, 0.65f + treble * 1.4f, ink);
         }
     }
 
-    private int paletteColor(long now, int index) {
-        long phase = now / 4600L;
-        int first = (int) ((phase + index) % PALETTE.length);
-        int a = PALETTE[first];
-        int b = PALETTE[(first + 1) % PALETTE.length];
+    private void updatePalette(long now) {
+        int phase = (int) ((now / 4600L) % PALETTE.length);
         float blend = (now % 4600L) / 4600f;
-        return Color.rgb(
-                (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * blend),
-                (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * blend),
-                (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * blend));
+        for (int i = 0; i < framePalette.length; i++) {
+            int a = PALETTE[(phase + i) % PALETTE.length];
+            int b = PALETTE[(phase + i + 1) % PALETTE.length];
+            framePalette[i] = Color.rgb(
+                    (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * blend),
+                    (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * blend),
+                    (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * blend));
+        }
     }
 }

@@ -157,7 +157,7 @@ public final class SonyRenderService extends Service {
                     return;
                 }
             }
-            handler.postDelayed(frame, SonyVisualizer.frameDelay(cadence, fps, refresh, started, playback.playing));
+            handler.postDelayed(frame, cadence.frameDelayMs(fps, refresh, started, playback.playing));
         } catch (RuntimeException | LinkageError failure) {
             Log.w("SonyRenderer", "Could not render the Sony effect", failure);
             notifyClient(SonyRenderClient.FAILED);

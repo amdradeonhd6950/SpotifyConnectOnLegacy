@@ -42,27 +42,37 @@ final class AlchemyAudio {
             right[i] = r * SpectrumTables.WINDOW[i];
             if (i < waveform.length) waveform[i] = (l >> 8) + (r >> 8);
         }
-        int low = 0;
-        int middle = 0;
-        for (int i = 0; i < LEFT_BINS.length; i++) {
-            int level = spectrumByte(left, SpectrumTables.LEFT[i])
-                    + spectrumByte(right, SpectrumTables.RIGHT[i]);
-            if (i < 3) low += level;
-            else middle += level;
-        }
+        int low = spectrumGroup(left, SpectrumTables.LEFT, 0)
+                + spectrumGroup(right, SpectrumTables.RIGHT, 0);
+        int middle = spectrumGroup(left, SpectrumTables.LEFT, 3)
+                + spectrumGroup(right, SpectrumTables.RIGHT, 3);
         bass = low / 1200.0;
         mid = middle / 600.0;
     }
 
-    private static int spectrumByte(double[] pcm, double coefficient) {
-        // Goertzel evaluates one DFT bin. The effects only read six bins per channel.
-        double previous = 0;
-        double older = 0;
+    private static int spectrumGroup(double[] pcm, double[] coefficients, int start) {
+        // Advance three independent Goertzel filters per sample, keeping each recurrence intact.
+        double a = coefficients[start];
+        double b = coefficients[start + 1];
+        double c = coefficients[start + 2];
+        double prevA = 0, prevB = 0, prevC = 0;
+        double olderA = 0, olderB = 0, olderC = 0;
         for (double sample : pcm) {
-            double value = sample + coefficient * previous - older;
-            older = previous;
-            previous = value;
+            double nextA = sample + a * prevA - olderA;
+            double nextB = sample + b * prevB - olderB;
+            double nextC = sample + c * prevC - olderC;
+            olderA = prevA;
+            olderB = prevB;
+            olderC = prevC;
+            prevA = nextA;
+            prevB = nextB;
+            prevC = nextC;
         }
+        return spectrumByte(prevA, olderA, a) + spectrumByte(prevB, olderB, b)
+                + spectrumByte(prevC, olderC, c);
+    }
+
+    private static int spectrumByte(double previous, double older, double coefficient) {
         double power = (previous * previous + older * older - coefficient * previous * older)
                 / (WINDOW_SAMPLES * WINDOW_SAMPLES);
         // WMP rounds the logarithmic mantissa and exponent contributions separately.

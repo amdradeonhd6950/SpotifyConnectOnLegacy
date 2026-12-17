@@ -85,7 +85,7 @@ final class SonyVisualizer extends FrameLayout {
                     if (scene.draw(track, state, preset, nextArtworkPixels)) frames.incrementAndGet();
                     main.removeCallbacks(nextFrame);
                     if (!closed) main.postDelayed(nextFrame,
-                            frameDelay(cadence, fps, refresh, started, state.playing));
+                            cadence.frameDelayMs(fps, refresh, started, state.playing));
                 }
             });
             local.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -148,14 +148,6 @@ final class SonyVisualizer extends FrameLayout {
         main.removeCallbacks(nextFrame);
         if (local != null) local.queueEvent(scene::shutdown);
         else remote.close();
-    }
-
-    static long frameDelay(VisualizerFrameCadence cadence, int fps, float refresh, long started, boolean playing) {
-        cadence.configure(fps, refresh);
-        long work = System.nanoTime() - started;
-        cadence.record(work, 0);
-        long delay = Math.max(1L, (cadence.interval() - work + 999_999L) / 1_000_000L);
-        return playing ? delay : Math.max(delay, 83L);
     }
 
     static final class Scene {

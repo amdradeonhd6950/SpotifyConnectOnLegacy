@@ -10,8 +10,8 @@ final class VisualizerPcm {
     private static final long SAMPLE_TIMEOUT_MS = 200;
 
     private final byte[] ring = new byte[WINDOW_BYTES];
-    private final byte[] published = new byte[WINDOW_BYTES];
-    private final byte[] snapshot = new byte[WINDOW_BYTES];
+    private byte[] published = new byte[WINDOW_BYTES];
+    private byte[] snapshot = new byte[WINDOW_BYTES];
     private final ReentrantLock sampleLock = new ReentrantLock();
     private volatile long sampleIntervalMs = SAMPLE_INTERVAL_MS;
     private int writeOffset;
@@ -55,7 +55,7 @@ final class VisualizerPcm {
         }
     }
 
-    // The returned buffer belongs to this visualizer's UI thread.
+    // The consumer owns this buffer until its next read.
     byte[] snapshot() {
         return snapshot;
     }
@@ -68,7 +68,9 @@ final class VisualizerPcm {
         if (sampleLock.tryLock()) {
             try {
                 if (sequence != copiedSequence) {
-                    System.arraycopy(published, 0, snapshot, 0, WINDOW_BYTES);
+                    byte[] reusable = snapshot;
+                    snapshot = published;
+                    published = reusable;
                     copiedSequence = sequence;
                     copiedAt = publishedAt;
                 }

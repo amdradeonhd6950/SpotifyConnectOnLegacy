@@ -16,10 +16,10 @@
     function feed(encoded) {
         if (!scene) return;
         var bytes = root.atob(encoded);
-        if (bytes.length !== 8192) return;
+        if (bytes.length !== samples.length * 4) return;
         for (var channel = 0; channel < 2; channel++) {
-            for (var n = 0; n < 512; n++) {
-                var offset = (1536 + n) * 4 + channel * 2;
+            for (var n = 0; n < samples.length; n++) {
+                var offset = n * 4 + channel * 2;
                 samples[n] = ((bytes.charCodeAt(offset) | bytes.charCodeAt(offset + 1) << 8) << 16) >> 16;
             }
             for (var b = 0; b < bins.length; b++) {

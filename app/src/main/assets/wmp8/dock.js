@@ -184,12 +184,29 @@
             }
             return;
         }
-        for (var i = 0; i < pcm.length; i++) {
-            pcm[i] = bytes.charCodeAt(i * 2) | (bytes.charCodeAt(i * 2 + 1) << 8);
+        // Every feed is one complete FFT window. Populate the analyzer directly:
+        // no overlap history, clearing, or partial next window is needed.
+        var leftHistory = analyzer.hist[0], rightHistory = analyzer.hist[1];
+        var leftWave = analyzer.wb[0], rightWave = analyzer.wb[1];
+        var waveLength = level.wave[0].length;
+        for (var frame = 0; frame < leftHistory.length; frame++) {
+            var p = frame * 4;
+            var l = (bytes.charCodeAt(p) | bytes.charCodeAt(p + 1) << 8) << 16 >> 16;
+            var r = (bytes.charCodeAt(p + 2) | bytes.charCodeAt(p + 3) << 8) << 16 >> 16;
+            if (plenopticMotion) {
+                pcm[2 * frame] = l;
+                pcm[2 * frame + 1] = r;
+            }
+            leftHistory[frame] = l;
+            rightHistory[frame] = r;
+            if (frame < waveLength) {
+                leftWave[frame] = (l >> 8) + 128;
+                rightWave[frame] = (r >> 8) + 128;
+            }
         }
         if (plenopticMotion) plenopticMotion.processPcm(pcm);
-        analyzer.reset();
-        analyzer.process(pcm, pcm.length / 2, level.timeStamp);
+        analyzer.clock = level.timeStamp;
+        analyzer.snapshot();
     }
 
     function scheduleFrame(delay) {

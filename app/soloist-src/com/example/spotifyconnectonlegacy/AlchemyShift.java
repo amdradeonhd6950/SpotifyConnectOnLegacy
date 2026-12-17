@@ -3,8 +3,8 @@ package com.example.spotifyconnectonlegacy;
 /** WMP 9's Shift warp tables and three-surface feedback pass. */
 final class AlchemyShift {
     private static final int RAMP_STEPS = 22;
-    private static final int RED_BLUE = 0x00ff00ff;
-    private static final int GREEN = 0x0000ff00;
+    // Two spare bits per channel keep sums of four 8-bit samples independent.
+    private static final int CHANNELS = (255 << 20) | (255 << 10) | 255;
     private static final int OPAQUE = 0xff000000;
 
     private final int width;
@@ -61,15 +61,15 @@ final class AlchemyShift {
         updateMap();
 
         // The original gather begins at row 2. Its first two rows repeat the first pair.
-        int left = previous[indices[0]];
-        int right = previous[indices[1]];
+        int left = packed(previous[indices[0]]);
+        int right = packed(previous[indices[1]]);
         int firstRow = 2 * width;
         for (int i = 0; i < firstRow; i += 2) {
             gather[i] = left;
             gather[i + 1] = right;
         }
         int count = previous.length - firstRow;
-        for (int i = 0; i < count; i++) gather[firstRow + i] = previous[indices[i]];
+        for (int i = 0; i < count; i++) gather[firstRow + i] = packed(previous[indices[i]]);
 
         int lastRow = previous.length - width;
         left = gather[width - 1];
@@ -97,14 +97,15 @@ final class AlchemyShift {
         return previous;
     }
 
+    private static int packed(int color) {
+        return ((color & 0xff0000) << 4) | ((color & 0xff00) << 2) | (color & 255);
+    }
+
     private static int blur(int up, int down, int left, int right, int center) {
-        // MMX first floors the mean of the four neighbors, then computes (3 * mean + center) / 4.
-        int rb = (((up & RED_BLUE) + (down & RED_BLUE)
-                + (left & RED_BLUE) + (right & RED_BLUE)) >>> 2) & RED_BLUE;
-        int g = (((up & GREEN) + (down & GREEN)
-                + (left & GREEN) + (right & GREEN)) >>> 2) & GREEN;
-        return OPAQUE | (((rb * 3 + (center & RED_BLUE)) >>> 2) & RED_BLUE)
-                | (((g * 3 + (center & GREEN)) >>> 2) & GREEN);
+        // Keep both MMX rounding steps. The unsigned shifts also handle a set sign bit.
+        int mean = ((up + down + left + right) >>> 2) & CHANNELS;
+        int result = (mean * 3 + center) >>> 2;
+        return OPAQUE | ((result >>> 4) & 0xff0000) | ((result >>> 2) & 0xff00) | (result & 255);
     }
 
     private void updateMap() {

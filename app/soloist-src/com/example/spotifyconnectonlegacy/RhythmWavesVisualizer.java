@@ -33,7 +33,8 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
     private static final String ASSETS = "wmp9-waves/";
     private static final int COLUMNS = 64;
     private static final int ROWS = 38;
-    private static final int INDEX_COUNT = COLUMNS * ROWS * 6;
+    // Adjacent rows share one strip, joined with two degenerate indices.
+    private static final int INDEX_COUNT = 2 * (COLUMNS + 1) * ROWS + 2 * (ROWS - 1);
     private static final int METER_WIDTH = 32;
     private static final int METER_BANDS = 29;
     private static final float METER_ATTACK_MS = 13f;
@@ -129,6 +130,10 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
 
         @Override public void onSurfaceChanged(GL10 unused, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
+            // water.vert starts the opaque sheet at y=0.655 with zero displacement.
+            // Keep a margin at the horizon, skip sky fragments hidden under the water.
+            int skyBottom = (int) (height * 0.32f);
+            GLES20.glScissor(0, skyBottom, width, height - skyBottom);
             float surfaceWidth = Math.max(1, width);
             float surfaceHeight = Math.max(1, height);
             aspect = surfaceWidth / surfaceHeight;
@@ -153,9 +158,11 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
             boolean playing = pcm.read(now);
             updateAudio(playing, elapsed);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
             sky.begin(quad, meterTexture);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
             sky.end();
+            GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
 
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             water.begin(waterVertices, sparkTexture);
@@ -163,22 +170,21 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
             GLES20.glUniform1f(water.time, (now - origin) / 1000f);
             GLES20.glUniform1f(water.energy, energy);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, waterIndices);
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, INDEX_COUNT, GLES20.GL_UNSIGNED_SHORT, 0);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLE_STRIP, INDEX_COUNT, GLES20.GL_UNSIGNED_SHORT, 0);
             water.end();
             GLES20.glDisable(GLES20.GL_DEPTH_TEST);
 
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA);
-            drawLogo(mediaTexture, mediaBounds);
-            drawLogo(microsoftTexture, microsoftBounds);
+            logo.begin(quad, mediaTexture);
+            drawLogo(mediaBounds);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, microsoftTexture);
+            drawLogo(microsoftBounds);
+            logo.end();
             GLES20.glDisable(GLES20.GL_BLEND);
             renderedFrames.incrementAndGet();
 
-            cadence.configure(fps, refresh);
-            long work = System.nanoTime() - started;
-            cadence.record(work, 0);
-            long delayMs = Math.max(1L, (cadence.interval() - work + 999_999L) / 1_000_000L);
-            if (!playing) delayMs = Math.max(delayMs, 83L);
+            long delayMs = cadence.frameDelayMs(fps, refresh, started, playing);
             main.removeCallbacks(nextFrame);
             if (!closed) main.postDelayed(nextFrame, delayMs);
         }
@@ -196,11 +202,12 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
                 }
             }
             for (int y = 0; y < ROWS; y++) {
-                for (int x = 0; x < COLUMNS; x++) {
-                    int a = y * (COLUMNS + 1) + x;
-                    int b = a + COLUMNS + 1;
-                    indices.put((short) a).put((short) b).put((short) (a + 1));
-                    indices.put((short) (a + 1)).put((short) b).put((short) (b + 1));
+                int start = y * (COLUMNS + 1);
+                if (y > 0) {
+                    indices.put((short) (start + COLUMNS)).put((short) start);
+                }
+                for (int x = 0; x <= COLUMNS; x++) {
+                    indices.put((short) (start + x)).put((short) (start + x + COLUMNS + 1));
                 }
             }
             ((Buffer) grid).flip();
@@ -210,11 +217,9 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
             waterIndices = createBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, indices, indices.remaining() * 2);
         }
 
-        private void drawLogo(int texture, float[] rect) {
-            logo.begin(quad, texture);
+        private void drawLogo(float[] rect) {
             GLES20.glUniform4fv(logo.bounds, 1, rect, 0);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-            logo.end();
         }
 
         private void updateAudio(boolean playing, long elapsed) {
@@ -434,7 +439,14 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
         }
 
         private void transform() {
-            for (int span = 2; span <= SIZE; span <<= 1) {
+            // The input is real. The first butterfly has phase zero and no imaginary part.
+            for (int i = 0; i < SIZE; i += 2) {
+                float even = real[i];
+                float odd = real[i + 1];
+                real[i] = even + odd;
+                real[i + 1] = even - odd;
+            }
+            for (int span = 4; span <= SIZE; span <<= 1) {
                 int half = span / 2;
                 int step = SIZE / span;
                 for (int start = 0; start < SIZE; start += span) {
@@ -444,8 +456,11 @@ final class RhythmWavesVisualizer extends GLSurfaceView {
                         int phase = i * step;
                         float re = real[b] * cosine[phase] - imaginary[b] * sine[phase];
                         float im = real[b] * sine[phase] + imaginary[b] * cosine[phase];
-                        real[b] = real[a] - re;
-                        imaginary[b] = imaginary[a] - im;
+                        // Only bins below Nyquist are consumed after the final stage.
+                        if (span < SIZE) {
+                            real[b] = real[a] - re;
+                            imaginary[b] = imaginary[a] - im;
+                        }
                         real[a] += re;
                         imaginary[a] += im;
                     }

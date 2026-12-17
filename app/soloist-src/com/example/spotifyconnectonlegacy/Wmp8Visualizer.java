@@ -22,6 +22,8 @@ import java.util.concurrent.Future;
 final class Wmp8Visualizer extends WebView {
     private static final String PAGE = "file:///android_asset/wmp8/index.html";
     private static final long SAMPLE_POLL_MS = 42L;
+    // The pre-Chromium Energy Bliss filter reads only the last 512 stereo frames.
+    private static final int LEGACY_BLISS_BYTES = 512 * 4;
     private static final long BARS_SAMPLE_MS = 20L;
     final boolean legacyBliss;
     private final VisualizerPcm pcm = new VisualizerPcm();
@@ -262,7 +264,9 @@ final class Wmp8Visualizer extends WebView {
         if (!audioPending && isShown() && pcm.read(SystemClock.uptimeMillis())
                 && sentSequence != pcm.sequence()) {
             sentSequence = pcm.sequence();
-            String snapshot = Base64.encodeToString(pcm.snapshot(), Base64.NO_WRAP);
+            byte[] samples = pcm.snapshot();
+            int length = legacyBliss ? LEGACY_BLISS_BYTES : samples.length;
+            String snapshot = Base64.encodeToString(samples, samples.length - length, length, Base64.NO_WRAP);
             String call = "feed('" + snapshot + "')";
             if (Build.VERSION.SDK_INT >= 19) {
                 // Drop stale windows instead of queueing FFT work behind a slow render.

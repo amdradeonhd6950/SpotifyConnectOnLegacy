@@ -8,6 +8,7 @@ final class VisualizerFrameCadence {
     private int divisor = preferredDivisor;
     private int slowFrames;
     private int headroomFrames;
+    private long nextFrameAt;
 
     boolean configure(int maximumFps, float displayHz) {
         float hz = Float.isNaN(displayHz) || displayHz <= 0 ? 60f
@@ -23,6 +24,7 @@ final class VisualizerFrameCadence {
     }
 
     void reset() {
+        nextFrameAt = 0;
         divisor = preferredDivisor;
         slowFrames = 0;
         headroomFrames = 0;
@@ -34,6 +36,26 @@ final class VisualizerFrameCadence {
 
     long refreshPeriod() {
         return refreshPeriod;
+    }
+
+    long frameDelayMs(int fps, float displayHz, long started, boolean playing) {
+        configure(fps, displayHz);
+        long now = System.nanoTime();
+        long work = now - started;
+        boolean changed = record(work, 0);
+        long period = interval();
+        if (!playing) {
+            nextFrameAt = 0;
+            return Math.max(83L, (period - work + 999_999L) / 1_000_000L);
+        }
+
+        // Carry small scheduling and millisecond rounding errors into the next deadline.
+        // Re-anchor on an external redraw, a stall or a change of cadence.
+        if (changed || nextFrameAt == 0 || Math.abs(started - nextFrameAt) > period / 4) {
+            nextFrameAt = started;
+        }
+        nextFrameAt += period;
+        return Math.max(1L, (nextFrameAt - now + 500_000L) / 1_000_000L);
     }
 
     boolean record(long work, long late) {

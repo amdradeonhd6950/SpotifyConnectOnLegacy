@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.16 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+> **0.17 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
 
 ## Download
 
@@ -57,6 +57,10 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - A sleep timer that stops playback and the receiver at a specified time or after a set number of minutes
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
+
+## 0.17 Beta
+
+- Optimized pixel blending, audio analysis, water rendering and frame scheduling for visualizers.
 
 ## 0.16 Beta
 
