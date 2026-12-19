@@ -82,7 +82,7 @@ public class SoloistMainActivity extends Activity {
     private SettingsDialog graphicsDialog;
 
     private final Handler handler = new Handler();
-    private final OkHttpClient webSocketClient = new OkHttpClient();
+    private final OkHttpClient webSocketClient = Build.VERSION.SDK_INT >= 9 ? new OkHttpClient() : null;
     private final StringBuilder localDiagnostics = new StringBuilder();
 
     private TextView statusView;
@@ -186,6 +186,7 @@ public class SoloistMainActivity extends Activity {
     private boolean receiverRegistered;
     private boolean logsVisible;
     private String artworkUrl;
+    private long artworkRetryAfter;
     private String connectedPort;
     private WebSocket webSocket;
     private int consecutiveWebSocketFailures;
@@ -239,7 +240,7 @@ public class SoloistMainActivity extends Activity {
         } catch (java.io.IOException missingLocalAssets) {
             energyBlissAvailable = false;
         }
-        rhythmWavesAvailable = RhythmWavesVisualizer.isSupported(this);
+        rhythmWavesAvailable = Build.VERSION.SDK_INT >= 9 && RhythmWavesVisualizer.isSupported(this);
         sonyVisualizerAvailable = SonyVisualizer.isSupported(this);
         int savedBackground = preferences.getInt(DOCK_BACKGROUND_KEY, 0);
         dockBackground = isDockBackgroundAvailable(savedBackground) ? savedBackground : 0;
@@ -501,7 +502,7 @@ public class SoloistMainActivity extends Activity {
         Button scanKeyButton = smallButton(tr(R.string.scan_api_key));
         LinearLayout.LayoutParams scanKeyParams = params(-1, dp(44));
         scanKeyParams.topMargin = dp(6);
-        setupCard.addView(scanKeyButton, scanKeyParams);
+        if (Build.VERSION.SDK_INT >= 9) setupCard.addView(scanKeyButton, scanKeyParams);
         scanKeyButton.setOnClickListener(v -> scanSoloistKey());
 
         apiKeyHintView = text(apiKeyStorageHint(), 11, 0xFF888888, false);
@@ -599,13 +600,11 @@ public class SoloistMainActivity extends Activity {
         logHeader.addView(copyLogs, copyParams);
         copyLogs.setOnClickListener(v -> {
             String logText = logsView == null ? "" : logsView.getText().toString();
-            if (logText.isEmpty() || tr(R.string.no_logs).contentEquals(logText)) {
+            if (logText.length() == 0 || tr(R.string.no_logs).contentEquals(logText)) {
                 Toast.makeText(this, tr(R.string.no_logs_copy), Toast.LENGTH_SHORT).show();
                 return;
             }
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText(tr(R.string.soloist_logs), logText));
+            if (copyLogsToClipboard(logText)) {
                 Toast.makeText(this, tr(R.string.logs_copied), Toast.LENGTH_SHORT).show();
             }
         });
@@ -637,7 +636,7 @@ public class SoloistMainActivity extends Activity {
         logsView.setTypeface(Typeface.MONOSPACE);
         // Keep selection disabled so background log refreshes do not steal focus on
         // old Android; the header's copy button copies the complete visible log.
-        logsView.setTextIsSelectable(false);
+        if (Build.VERSION.SDK_INT >= 11) logsView.setTextIsSelectable(false);
         logsView.setFocusable(false);
         logsView.setFocusableInTouchMode(false);
         logsView.setPadding(dp(10), dp(10), dp(10), dp(10));
@@ -668,7 +667,50 @@ public class SoloistMainActivity extends Activity {
         updateFileStatus();
     }
 
+    @SuppressWarnings("deprecation")
+    private boolean copyLogsToClipboard(String logText) {
+        if (Build.VERSION.SDK_INT >= 11) {
+            return Api11Clipboard.copy(this, tr(R.string.soloist_logs), logText);
+        }
+        android.text.ClipboardManager clipboard =
+                (android.text.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) return false;
+        clipboard.setText(logText);
+        return true;
+    }
+
+    @android.annotation.TargetApi(11)
+    private static final class Api11Clipboard {
+        static boolean copy(Context context, String label, String text) {
+            ClipboardManager clipboard = (ClipboardManager) context.getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard == null) return false;
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            return true;
+        }
+    }
+
     private void showMainMenu(View anchor) {
+        if (Build.VERSION.SDK_INT >= 11) {
+            showPopupMenu(anchor);
+            return;
+        }
+        final int[] actions = Build.VERSION.SDK_INT >= 9
+                ? new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}
+                : new int[]{1, 2, 3, 5, 6, 7, 9};
+        final int[] labels = {R.string.fullscreen, R.string.visualizer_only, R.string.dock_background,
+                R.string.graphics_test, R.string.visualizer_settings, R.string.equalizer,
+                R.string.sleep_timer, R.string.scan_api_key, R.string.language};
+        String[] choices = new String[actions.length];
+        for (int index = 0; index < actions.length; index++) {
+            choices[index] = tr(labels[actions[index] - 1]);
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setItems(choices, (dialog, index) -> selectMainMenuAction(actions[index]))
+                .show();
+    }
+
+    @android.annotation.TargetApi(11)
+    private void showPopupMenu(View anchor) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
         menu.getMenu().add(0, 1, 0, tr(R.string.fullscreen));
         menu.getMenu().add(0, 2, 1, tr(R.string.visualizer_only));
@@ -679,21 +721,27 @@ public class SoloistMainActivity extends Activity {
         menu.getMenu().add(0, 7, 6, tr(R.string.sleep_timer));
         menu.getMenu().add(0, 8, 7, tr(R.string.scan_api_key));
         menu.getMenu().add(0, 9, 8, tr(R.string.language));
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1: enterDockMode(false); return true;
-                case 2: enterDockMode(true); return true;
-                case 3: chooseDockBackground(); return true;
-                case 4: showGraphicsPerformance(); return true;
-                case 5: showVisualizerSettings(); return true;
-                case 6: showEqualizerSettings(); return true;
-                case 7: showSleepTimer(); return true;
-                case 8: scanSoloistKey(); return true;
-                case 9: showLanguageSettings(); return true;
-                default: return false;
-            }
-        });
+        menu.setOnMenuItemClickListener(item -> selectMainMenuAction(item.getItemId()));
         menu.show();
+    }
+
+    private boolean selectMainMenuAction(int id) {
+        switch (id) {
+            case 1: enterDockMode(false); return true;
+            case 2: enterDockMode(true); return true;
+            case 3: chooseDockBackground(); return true;
+            case 4:
+                if (Build.VERSION.SDK_INT >= 9) showGraphicsPerformance();
+                return true;
+            case 5: showVisualizerSettings(); return true;
+            case 6: showEqualizerSettings(); return true;
+            case 7: showSleepTimer(); return true;
+            case 8:
+                if (Build.VERSION.SDK_INT >= 9) scanSoloistKey();
+                return true;
+            case 9: showLanguageSettings(); return true;
+            default: return false;
+        }
     }
 
     private void scanSoloistKey() {
@@ -708,7 +756,13 @@ public class SoloistMainActivity extends Activity {
             picker.dismiss();
             if (choice != selected) {
                 AppLanguage.select(this, choice);
-                recreate();
+                if (Build.VERSION.SDK_INT >= 11) {
+                    recreate();
+                } else {
+                    Intent restart = getIntent();
+                    finish();
+                    startActivity(restart);
+                }
             }
         });
         dialog.addCloseAction(tr(R.string.close));
@@ -849,7 +903,7 @@ public class SoloistMainActivity extends Activity {
             for (int band = 0; band < bands.length; band++) {
                 editor.putInt(PlaybackEqualizer.bandKey(band), bands[band].getProgress() - maxGain);
             }
-            editor.apply();
+            LegacyPreferences.apply(editor);
             dialog.dismiss();
         });
         dialog.show();
@@ -883,9 +937,9 @@ public class SoloistMainActivity extends Activity {
                 }
             }
             showDockFps = displayFps.isChecked();
-            getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE).edit()
+            LegacyPreferences.apply(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE).edit()
                     .putInt(DOCK_FPS_LIMIT_KEY, dockFpsLimit)
-                    .putBoolean(DOCK_FPS_OVERLAY_KEY, showDockFps).apply();
+                    .putBoolean(DOCK_FPS_OVERLAY_KEY, showDockFps));
             applyDockBackground();
             dialog.dismiss();
         });
@@ -900,6 +954,7 @@ public class SoloistMainActivity extends Activity {
         return visualizerQuality.targetFps(Build.VERSION.SDK_INT, displayFps, dockFpsLimit);
     }
 
+    @android.annotation.TargetApi(9)
     private void showGraphicsPerformance() {
         SettingsDialog dialog = new SettingsDialog(this, tr(R.string.graphics_test));
         String testInfo = tr(R.string.graphics_info, VisualizerBenchmark.WIDTH,
@@ -924,8 +979,8 @@ public class SoloistMainActivity extends Activity {
                 if (!dialog.isShowing()) return;
                 VisualizerQuality quality = VisualizerQuality.fromBenchmark(fps);
                 visualizerQuality = quality;
-                getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
-                        .edit().putInt(DOCK_RENDER_FPS_KEY, quality.fps).apply();
+                LegacyPreferences.apply(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
+                        .edit().putInt(DOCK_RENDER_FPS_KEY, quality.fps));
                 applyDockBackground();
                 progress.setProgress(progress.getMax());
                 int sdk = Build.VERSION.SDK_INT;
@@ -1036,7 +1091,7 @@ public class SoloistMainActivity extends Activity {
         }
         Wmp8Preset effect = dockWmp8Effect(background);
         if (effect != null) editor.putInt(DOCK_WMP8_PRESET_PREFIX + effect.name(), preset);
-        editor.apply();
+        LegacyPreferences.apply(editor);
         applyDockBackground();
     }
 
@@ -1093,7 +1148,7 @@ public class SoloistMainActivity extends Activity {
                 dockPanelTransparency = panelTransparency.getProgress();
                 editor.putInt(DOCK_PANEL_TRANSPARENCY_KEY, dockPanelTransparency);
             }
-            editor.apply();
+            LegacyPreferences.apply(editor);
             applyDockBackground();
             dialog.dismiss();
         });
@@ -1311,7 +1366,8 @@ public class SoloistMainActivity extends Activity {
         dockVisualizerOnly = visualizerOnly;
         lastDockBack = -1L;
         android.view.Window window = getWindow();
-        normalSystemUiVisibility = window.getDecorView().getSystemUiVisibility();
+        normalSystemUiVisibility = Build.VERSION.SDK_INT >= 11
+                ? window.getDecorView().getSystemUiVisibility() : 0;
         View focused = getCurrentFocus();
         if (focused != null) {
             android.view.inputmethod.InputMethodManager keyboard =
@@ -1444,7 +1500,7 @@ public class SoloistMainActivity extends Activity {
         if (dockTitle == null) return;
         setTrackTitle(dockTitle, titleView.getText());
         dockArtist.setText(artistView.getText());
-        dockAlbum.setText(currentAlbumName.isEmpty() ? tr(R.string.album_unknown) : currentAlbumName);
+        dockAlbum.setText(currentAlbumName.length() == 0 ? tr(R.string.album_unknown) : currentAlbumName);
         updateEnergyBlissTrack();
         updateSonyTrack();
     }
@@ -1496,7 +1552,7 @@ public class SoloistMainActivity extends Activity {
 
     private void updateDockNextTrack() {
         if (dockNextCard == null) return;
-        boolean hasNextTrack = !nextTrackName.isEmpty();
+        boolean hasNextTrack = nextTrackName.length() != 0;
         dockNextCard.setVisibility(hasNextTrack ? View.VISIBLE : View.GONE);
         if (hasNextTrack) {
             setTrackTitle(dockNextTitle, nextTrackName);
@@ -1700,7 +1756,7 @@ public class SoloistMainActivity extends Activity {
         if (requestCode == REQUEST_SOLOIST_KEY_QR) {
             if (resultCode == RESULT_OK && data != null) {
                 String scannedKey = data.getStringExtra(SoloistKeyScannerActivity.EXTRA_KEY);
-                if (scannedKey != null && !scannedKey.isEmpty()) {
+                if (scannedKey != null && scannedKey.length() != 0) {
                     apiKeyInput.setText(scannedKey);
                     apiKeyInput.setError(null);
                     Toast.makeText(this, tr(R.string.key_scanned),
@@ -1746,14 +1802,14 @@ public class SoloistMainActivity extends Activity {
             return;
         }
         String name = deviceNameInput.getText().toString().replace('\n', ' ').replace('\r', ' ').trim();
-        if (name.isEmpty()) {
+        if (name.length() == 0) {
             deviceNameInput.setError(tr(R.string.device_name_required));
             return;
         }
         String enteredKey = apiKeyInput.getText().toString().trim();
         String key;
         try {
-            if (!enteredKey.isEmpty()) {
+            if (enteredKey.length() != 0) {
                 key = enteredKey;
                 SoloistApiKeyStore.save(this, key);
             } else {
@@ -1763,7 +1819,7 @@ public class SoloistMainActivity extends Activity {
             showUiError(tr(R.string.key_access_error, error.getMessage()));
             return;
         }
-        if (key.isEmpty()) {
+        if (key.length() == 0) {
             apiKeyInput.setError(tr(R.string.key_required));
             return;
         }
@@ -1775,10 +1831,8 @@ public class SoloistMainActivity extends Activity {
             statusView.setText(tr(R.string.import_required, arm64 ? "ARM64" : "ARM32"));
             return;
         }
-        getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
-                .edit()
-                .putString(SpotifyConnectService.PREFERENCE_DEVICE_NAME, name)
-                .apply();
+        LegacyPreferences.apply(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
+                .edit().putString(SpotifyConnectService.PREFERENCE_DEVICE_NAME, name));
         Intent service = new Intent(this, SpotifyConnectService.class)
                 .setAction(SpotifyConnectService.ACTION_START_SOLOIST)
                 .putExtra(SpotifyConnectService.EXTRA_API_KEY, key);
@@ -1854,6 +1908,7 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void connectToSoloistIfReady() {
+        if (webSocketClient == null) return;
         if (webSocket != null) return;
         File dataDir = new File(getFilesDir(), "soloist-data");
         File portFile = new File(dataDir, "ws.port");
@@ -2045,8 +2100,8 @@ public class SoloistMainActivity extends Activity {
                 return;
             }
             queueLimit = limit;
-            getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
-                    .edit().putInt(QUEUE_LIMIT_KEY, limit).apply();
+            LegacyPreferences.apply(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
+                    .edit().putInt(QUEUE_LIMIT_KEY, limit));
             queueLimitButton.setText(languageResources.getQuantityString(R.plurals.track_count, limit, limit));
             showQueue(upcomingQueue);
             requestQueue();
@@ -2091,7 +2146,7 @@ public class SoloistMainActivity extends Activity {
                 JSONObject decorations = item.optJSONObject("decorations");
                 JSONObject identity = decorations == null ? null : decorations.optJSONObject("identity");
                 String title = identity == null ? "" : identity.optString("name", "");
-                if (title.isEmpty()) title = tr(R.string.title_unknown);
+                if (title.length() == 0) title = tr(R.string.title_unknown);
                 String artists = trackArtists(item, decorations);
                 if (++displayed == 1) {
                     nextTrackRow.setVisibility(View.VISIBLE);
@@ -2099,12 +2154,12 @@ public class SoloistMainActivity extends Activity {
                     nextTrackName = title;
                     setTrackTitle(nextTrackTitle, prefix + title);
                     nextTrackArtist.setText(artists);
-                    nextTrackArtist.setVisibility(artists.isEmpty() ? View.GONE : View.VISIBLE);
+                    nextTrackArtist.setVisibility(artists.length() == 0 ? View.GONE : View.VISIBLE);
                     cover = nextTrackCover(decorations);
                 } else {
                     if (rows.length() > 0) rows.append('\n');
                     rows.append(displayed).append(". ").append(title);
-                    if (!artists.isEmpty()) rows.append(" · ").append(artists);
+                    if (artists.length() != 0) rows.append(" · ").append(artists);
                 }
             }
         }
@@ -2127,7 +2182,7 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void updateNextTrackArtwork(String url) {
-        if (url.equals(nextArtworkUrl) && !url.isEmpty()) return;
+        if (url.equals(nextArtworkUrl) && url.length() != 0) return;
         nextArtworkUrl = url;
         if (nextArtworkCall != null) nextArtworkCall.stop();
         nextArtworkCall = null;
@@ -2135,7 +2190,7 @@ public class SoloistMainActivity extends Activity {
         nextTrackArtwork.setImageResource(R.mipmap.cassette_launcher);
         updateDockNextArtwork();
         if (!url.startsWith("https://")) return;
-        nextArtworkCall = ArtworkRequest.start(this, url, 1, (thumbnail, error) -> {
+        nextArtworkCall = ArtworkRequest.start(this, url, Build.VERSION.SDK_INT < 16 ? 2 : 1, (thumbnail, error) -> {
             if (thumbnail != null && url.equals(nextArtworkUrl)) {
                 nextTrackBitmap = thumbnail;
                 nextTrackArtwork.setImageBitmap(thumbnail);
@@ -2154,7 +2209,7 @@ public class SoloistMainActivity extends Activity {
         }
         JSONObject playback = decorations == null ? null : decorations.optJSONObject("playback");
         durationMs = playback == null ? 0 : Math.max(0L, playback.optLong("duration_ms"));
-        if (!playbackStatus.isEmpty() && !"playing".equals(playbackStatus)) freezePlaybackProgress();
+        if (playbackStatus.length() != 0 && !"playing".equals(playbackStatus)) freezePlaybackProgress();
         else renderPlaybackProgress();
         String title = identity == null ? "" : identity.optString("name", "");
         String artists = trackArtists(item, decorations);
@@ -2169,7 +2224,7 @@ public class SoloistMainActivity extends Activity {
             JSONObject visual = decorations.optJSONObject("visual_identity");
             JSONArray covers = visual == null ? null : visual.optJSONArray("cover");
             cover = selectBestCover(covers);
-            if (cover.isEmpty() && albumDecorations != null) {
+            if (cover.length() == 0 && albumDecorations != null) {
                 JSONObject albumVisual = albumDecorations.optJSONObject("visual_identity");
                 if (albumVisual != null) cover = selectBestCover(albumVisual.optJSONArray("cover"));
             }
@@ -2178,22 +2233,25 @@ public class SoloistMainActivity extends Activity {
         final String finalArtists = artists;
         final String finalAlbum = album;
         final String finalCover = cover;
-        if (!playbackStatus.isEmpty()) trackPlaying = "playing".equals(playbackStatus);
+        if (playbackStatus.length() != 0) trackPlaying = "playing".equals(playbackStatus);
         runOnUiThread(() -> {
             updatePlayPauseAppearance();
-            setTrackTitle(titleView, finalTitle.isEmpty() ? tr(R.string.title_unknown) : finalTitle);
-            artistView.setText(finalArtists.isEmpty() ? tr(R.string.artist_unknown) : finalArtists);
-            albumView.setText(finalAlbum.isEmpty() ? playbackLabel(playbackStatus) : finalAlbum);
+            setTrackTitle(titleView, finalTitle.length() == 0 ? tr(R.string.title_unknown) : finalTitle);
+            artistView.setText(finalArtists.length() == 0 ? tr(R.string.artist_unknown) : finalArtists);
+            albumView.setText(finalAlbum.length() == 0 ? playbackLabel(playbackStatus) : finalAlbum);
             currentAlbumName = finalAlbum;
             updateDockNowPlaying();
-            if (!finalCover.isEmpty() && !finalCover.equals(artworkUrl)) loadArtwork(finalCover);
-            else if (finalCover.isEmpty()) {
+            if (finalCover.length() != 0 && (!finalCover.equals(artworkUrl)
+                    || (artworkRetryAfter != 0 && android.os.SystemClock.elapsedRealtime() >= artworkRetryAfter))) {
+                loadArtwork(finalCover);
+            }
+            else if (finalCover.length() == 0) {
                 artworkUrl = null;
                 currentArtwork = null;
                 artworkView.setImageDrawable(roundDrawable(COLOR_CARD, dp(12)));
                 updateDockArtwork();
             }
-            if (!playbackStatus.isEmpty()) statusView.setText(tr(R.string.playback_state, playbackLabel(playbackStatus)));
+            if (playbackStatus.length() != 0) statusView.setText(tr(R.string.playback_state, playbackLabel(playbackStatus)));
         });
     }
 
@@ -2269,7 +2327,7 @@ public class SoloistMainActivity extends Activity {
                 JSONObject candidate = covers.optJSONObject(i);
                 if (candidate == null) continue;
                 String url = candidate.optString("url", "");
-                if (url.isEmpty()) continue;
+                if (url.length() == 0) continue;
                 String size = candidate.optString("size", "");
                 int rank;
                 if ("xlarge".equalsIgnoreCase(size) || "extra_large".equalsIgnoreCase(size)) rank = 4;
@@ -2288,7 +2346,7 @@ public class SoloistMainActivity extends Activity {
 
     static String trackArtists(JSONObject item, JSONObject decorations) {
         String artists = decorations == null ? "" : joinCreators(decorations.optJSONArray("creators"));
-        return artists.isEmpty() && item != null ? joinCreators(item.optJSONArray("creators")) : artists;
+        return artists.length() == 0 && item != null ? joinCreators(item.optJSONArray("creators")) : artists;
     }
 
     private static String joinCreators(JSONArray creators) {
@@ -2300,7 +2358,7 @@ public class SoloistMainActivity extends Activity {
             JSONObject decorations = entity == null ? null : entity.optJSONObject("decorations");
             JSONObject identity = decorations == null ? null : decorations.optJSONObject("identity");
             String name = identity == null ? "" : identity.optString("name", "");
-            if (name.isEmpty()) continue;
+            if (name.length() == 0) continue;
             if (result.length() > 0) result.append(", ");
             result.append(name);
         }
@@ -2310,6 +2368,10 @@ public class SoloistMainActivity extends Activity {
     private void loadArtwork(String url) {
         if (currentArtworkCall != null) currentArtworkCall.stop();
         artworkUrl = url;
+        artworkRetryAfter = 0;
+        currentArtwork = null;
+        artworkView.setImageDrawable(roundDrawable(COLOR_CARD, dp(12)));
+        updateDockArtwork();
         currentArtworkCall = ArtworkRequest.start(this, url, 1, (bitmap, error) -> {
             if (!url.equals(artworkUrl)) return;
             if (bitmap != null) {
@@ -2317,6 +2379,7 @@ public class SoloistMainActivity extends Activity {
                 artworkView.setImageBitmap(bitmap);
                 updateDockArtwork();
             } else if (error != null) {
+                artworkRetryAfter = android.os.SystemClock.elapsedRealtime() + 30000L;
                 appendUiLog(tr(R.string.artwork_download_error, error));
             }
         });
@@ -2339,7 +2402,7 @@ public class SoloistMainActivity extends Activity {
                 || logsScroll.getScrollY() + logsScroll.getHeight()
                 >= logsScroll.getChildAt(0).getHeight() - dp(12));
         StringBuilder text = new StringBuilder();
-        if (serviceLog != null && !serviceLog.isEmpty()) text.append(serviceLog);
+        if (serviceLog != null && serviceLog.length() != 0) text.append(serviceLog);
         if (localDiagnostics.length() > 0) {
             if (text.length() > 0) text.append('\n');
             text.append(localDiagnostics);

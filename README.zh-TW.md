@@ -8,7 +8,7 @@
 
 這是一款非官方的實驗性應用程式，可將 ARM Android 裝置用作 Spotify Connect 接收器。它會執行 Spotify Soloist，再將 PulseAudio 的 PCM 輸出傳給 Android 的 `AudioTrack`。
 
-> **0.17 Beta.** 適用於執行 Android 4.0–17（API 14–37）的 ARM 裝置。播放相容性取決於裝置核心、音訊驅動程式和執行階段 ABI。Spotify 未正式支援在 Android 執行 Soloist。
+> **0.21 Beta.** Legacy32 和 Universal 在 ARMv7 裝置上的最低 SDK 均為 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上確認 Soloist 可以播放。Android 2.2 實機播放尚未驗證，請在 Android 2.2 上手動輸入 API 金鑰。
 
 ## 下載
 
@@ -48,7 +48,7 @@
 
 ## 從原始碼建置
 
-安裝 Git LFS，複製存放庫，然後從專案根目錄執行 `git lfs pull`。以 Android Studio 開啟專案並設定 SDK，再從根目錄執行 Gradle Wrapper。預設 APK 不含 Soloist 執行檔。專案使用 `minSdk 14`、`targetSdk 36` 和 `compileSdk 37`。目前不支援 x86。Legacy32 和 Universal 可以安裝在同一裝置。
+安裝 Git LFS，複製存放庫，然後從專案根目錄執行 `git lfs pull`。以 Android Studio 開啟專案並設定 SDK，再從根目錄執行 Gradle Wrapper。預設 APK 不含 Soloist 執行檔。專案使用 `minSdk 8`、`targetSdk 36` 和 `compileSdk 37`。目前不支援 x86。Legacy32 和 Universal 可以安裝在同一裝置。
 
 ```powershell
 .\gradlew.bat :app:assembleUniversalDebug
@@ -73,6 +73,10 @@
 
 ## 更新記錄
 
+- 0.21 Beta – 依 Android 版本調整專輯封面的 HTTPS 連線，並加入快取與重試。
+- 0.20 Beta – 修正 ARM32 Linux 2.6 上直接執行 Soloist 時的檔案資訊查詢。
+- 0.19 Beta – 在 Linux 2.6 的 ARM32 裝置上無法使用優先級繼承時，PulseAudio 會改用一般互斥鎖。
+- 0.18 Beta – 為舊版 Android 增加佈景主題、選單、設定儲存與播放通知的相容處理。
 - 0.17 Beta – 最佳化視覺效果的像素混合、音訊分析、水面繪製與影格排程。
 
 <details>

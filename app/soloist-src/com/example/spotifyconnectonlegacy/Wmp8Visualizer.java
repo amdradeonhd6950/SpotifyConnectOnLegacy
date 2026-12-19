@@ -66,7 +66,7 @@ final class Wmp8Visualizer extends WebView {
         WebSettings settings = getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        if (Build.VERSION.SDK_INT >= 11) settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
         if (Build.VERSION.SDK_INT >= 16) {
             settings.setAllowFileAccessFromFileURLs(false);
@@ -160,7 +160,7 @@ final class Wmp8Visualizer extends WebView {
                 queueEnergyCover(energyArtwork, edge);
             }
         }
-        if (energyTrackScript.isEmpty()) {
+        if (energyTrackScript.length() == 0) {
             energyTrackScript = "track(" + jsString(energyTitle.toString()) + ","
                     + jsString(energyArtist.toString()) + "," + jsString(energyAlbum) + ","
                     + jsString(energyCover) + ")";

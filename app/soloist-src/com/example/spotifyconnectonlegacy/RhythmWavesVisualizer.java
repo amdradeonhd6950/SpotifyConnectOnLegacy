@@ -28,6 +28,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /** OpenGL ES port of the Rhythm and Waves scene in MediaPlayer_9.dll. */
+@android.annotation.TargetApi(9)
 final class RhythmWavesVisualizer extends GLSurfaceView {
     private static final String TAG = "RhythmWaves";
     private static final String ASSETS = "wmp9-waves/";

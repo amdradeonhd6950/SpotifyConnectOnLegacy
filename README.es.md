@@ -8,7 +8,7 @@
 
 Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
 
-> **0.17 Beta.** Compatible con dispositivos ARM con Android 4.0–17 (API 14–37). La reproducción depende del kernel, los controladores de audio y la ABI del entorno. Spotify no ofrece soporte oficial para Soloist en Android.
+> **0.21 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
 
 ## Descarga
 
@@ -48,7 +48,7 @@ Tras iniciar el receptor, abre **⋮ → Temporizador de apagado** para elegir u
 
 ## Compilar desde el código fuente
 
-Instala Git LFS, clona el repositorio y ejecuta `git lfs pull` en la raíz. Abre el proyecto en Android Studio para configurar el SDK y ejecuta el wrapper de Gradle desde la raíz. El APK predeterminado se genera sin el ejecutable de Soloist. El proyecto usa `minSdk 14`, `targetSdk 36` y `compileSdk 37`. x86 queda fuera de las ABI admitidas. Las variantes Legacy32 y Universal pueden coexistir en el mismo dispositivo.
+Instala Git LFS, clona el repositorio y ejecuta `git lfs pull` en la raíz. Abre el proyecto en Android Studio para configurar el SDK y ejecuta el wrapper de Gradle desde la raíz. El APK predeterminado se genera sin el ejecutable de Soloist. El proyecto usa `minSdk 8`, `targetSdk 36` y `compileSdk 37`. x86 queda fuera de las ABI admitidas. Las variantes Legacy32 y Universal pueden coexistir en el mismo dispositivo.
 
 ```powershell
 .\gradlew.bat :app:assembleUniversalDebug
@@ -73,6 +73,10 @@ Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.co
 
 ## Historial de cambios
 
+- 0.21 Beta – Conexiones HTTPS para las portadas según la versión de Android, caché y reintentos.
+- 0.20 Beta – Compatibilidad con las consultas de metadatos de archivos para ejecutar Soloist directamente en ARM32 con Linux 2.6.
+- 0.19 Beta – PulseAudio recurre a mutex normales en dispositivos ARM32 con Linux 2.6 si la herencia de prioridades no está disponible.
+- 0.18 Beta – Compatibilidad con Android antiguo en los temas, los menús, las preferencias y las notificaciones de reproducción.
 - 0.17 Beta – Se optimizaron la mezcla de píxeles, el análisis de audio, el renderizado del agua y la programación de fotogramas del visualizador.
 
 <details>

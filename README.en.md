@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.17 Beta.** The app targets ARM devices running Android 4.0–17 (API 14–37). Playback compatibility depends on the device kernel, audio drivers, and runtime ABI. Spotify does not officially support running Soloist on Android.
+> **0.21 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
 
 ## Download
 
@@ -57,6 +57,23 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - A sleep timer that stops playback and the receiver at a specified time or after a set number of minutes
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
+
+## 0.21 Beta
+
+- Artwork now uses Android-version-specific HTTPS settings, caching, and retries.
+
+## 0.20 Beta
+
+- Added file metadata compatibility for direct Soloist execution on ARM32 Linux 2.6.
+
+## 0.19 Beta
+
+- On Linux 2.6 ARM32 devices such as the Motorola RAZR XT910, PulseAudio falls back to normal mutexes when priority inheritance is unavailable.
+
+## 0.18 Beta
+
+- Added compatibility paths for themes, menus, preferences and playback notifications on older Android versions.
+- Build the `legacy32Debug` variant from the project root in Android Studio.
 
 ## 0.17 Beta
 
@@ -143,7 +160,7 @@ The original Sony renderer uses ARM32. When Universal runs in ARM64 mode on a de
 
 ## Devices and build variants
 
-The minimum SDK is Android 4.0 (API 14). The app supports ARMv7 and ARM64. x86 devices are outside the supported ABI list.
+The minimum SDK is 8 (Android 2.2) for both variants. The supported ABIs are ARMv7 and ARM64.
 
 | Variant | ABI | Use case |
 | --- | --- | --- |
@@ -152,7 +169,7 @@ The minimum SDK is Android 4.0 (API 14). The app supports ARMv7 and ARM64. x86 d
 
 On an ARM64 device that supports 32-bit apps, use Legacy32 to run the app and its native components in 32-bit mode. Legacy32 has a separate application ID and can be installed alongside Universal.
 
-The build uses `minSdk 14`, `targetSdk 36`, and `compileSdk 37`.
+The build uses `minSdk 8`, `targetSdk 36`, and `compileSdk 37`.
 
 ## Sleep timer
 

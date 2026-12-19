@@ -48,6 +48,9 @@ val prepareLegacy32Assets = tasks.register<Sync>("prepareLegacy32Assets") {
     into(legacy32Assets)
 }
 
+val signingDirectory = file("${System.getProperty("user.home")}/.android/SpotifyConnectOnLegacy-signing")
+val useLocalSigning = signingDirectory.isDirectory
+
 android {
     namespace = "com.example.spotifyconnectonlegacy"
     compileSdk {
@@ -56,10 +59,32 @@ android {
 
     defaultConfig {
         applicationId = "com.example.spotifyconnectonlegacy"
-        minSdk = 14
+        minSdk = 8
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.17 Beta"
+        versionCode = 21
+        versionName = "0.21 Beta"
+    }
+
+    if (useLocalSigning) {
+        val releaseStorePassword = providers.gradleProperty("spotifyLegacyReleaseStorePassword").orElse("")
+        signingConfigs {
+            getByName("debug") {
+                storeFile = signingDirectory.resolve("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+                enableV1Signing = true
+            }
+            create("release") {
+                storeFile = signingDirectory.resolve("Machoco")
+                storePassword = releaseStorePassword.get()
+                keyAlias = "key0"
+                keyPassword = providers.gradleProperty("spotifyLegacyReleaseKeyPassword")
+                    .orElse(releaseStorePassword).get()
+                enableV1Signing = true
+            }
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
     // A 64-bit APK cannot safely launch a separately unpacked 32-bit PRoot tracer.

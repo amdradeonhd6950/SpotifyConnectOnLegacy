@@ -17,6 +17,7 @@ import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.egl.EGLSurface;
 
 /** Measures completed frames on a fixed offscreen surface, independent of display refresh. */
+@android.annotation.TargetApi(9)
 final class VisualizerBenchmark {
     static final int WIDTH = 640;
     static final int HEIGHT = 360;

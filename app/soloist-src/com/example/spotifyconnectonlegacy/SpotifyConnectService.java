@@ -214,6 +214,15 @@ public class SpotifyConnectService extends Service {
         }
         PendingIntent content = PendingIntent.getActivity(this, 0, open, pendingIntentFlags);
 
+        if (android.os.Build.VERSION.SDK_INT < 11) {
+            return playbackNotification.makeLegacyNotification(content);
+        }
+        return makeBuilderNotification(content);
+    }
+
+    @android.annotation.TargetApi(11)
+    @SuppressWarnings("deprecation")
+    private Notification makeBuilderNotification(PendingIntent content) {
         Notification.Builder builder = android.os.Build.VERSION.SDK_INT >= 26
                 ? Api26Notifications.createBuilder(this, NOTIFICATION_CHANNEL_ID)
                 : new Notification.Builder(this);
@@ -233,12 +242,12 @@ public class SpotifyConnectService extends Service {
         try {
             if (systemRestart) {
                 soloistApiKey = SoloistApiKeyStore.read(this);
-                if (soloistApiKey == null || soloistApiKey.trim().isEmpty()) {
+                if (soloistApiKey == null || soloistApiKey.trim().length() == 0) {
                     postState(tr(R.string.service_restart_key), false);
                     return;
                 }
             }
-            File nativeDir = new File(getApplicationInfo().nativeLibraryDir);
+            File nativeDir = LegacyFiles.nativeLibraryDirectory(getApplicationInfo());
             // Do not mix a 32-bit tracer into a 64-bit Android app process. That was the
             // source of the SIGBUS/SIGSEGV failures seen on the V20. A genuine 32-bit
             // install uses the legacy32 APK flavor instead, so every native component has
@@ -257,6 +266,10 @@ public class SpotifyConnectService extends Service {
 
             appendLog("실행 런타임 ABI: " + runtimeAbi);
             appendLog("Android API 수준: " + android.os.Build.VERSION.SDK_INT);
+            if (android.os.Build.VERSION.SDK_INT < 14) {
+                appendLog("Linux kernel: " + System.getProperty("os.version")
+                        + " · bundled ARM32 glibc and PRoot require Linux 3.2.0");
+            }
             appendLog("PRoot 호환 엔진: " + (useAndroidProot
                     ? "Android/Termux 5.1.107.102"
                     : (arm64Runtime ? "정적 호환 PRoot 5.5.0" : "정적 ARM32 PRoot 5.5.0")));
@@ -365,7 +378,7 @@ public class SpotifyConnectService extends Service {
             appendLog("리시버 시작 오류:\n" + Log.getStackTraceString(error));
             if (running) {
                 String detail = error.getMessage();
-                if (detail == null || detail.isEmpty()) detail = error.getClass().getSimpleName();
+                if (detail == null || detail.length() == 0) detail = error.getClass().getSimpleName();
                 postState(tr(R.string.service_error, detail), false);
             }
         } finally {
@@ -407,11 +420,11 @@ public class SpotifyConnectService extends Service {
         int exitCode = check.waitFor();
         String details = output.toString("UTF-8").trim();
         appendLog("PRoot Linux 게스트 실행 검사 종료 코드: " + exitCode
-                + (exitCode != 0 && !details.isEmpty() ? " · 출력: " + details : ""));
+                + (exitCode != 0 && details.length() != 0 ? " · 출력: " + details : ""));
         if (exitCode != 0 || !details.contains(guestMarker)
                 || details.contains("terminated with signal")) {
             throw new IOException("PRoot Linux 게스트 실행 검사 실패 (종료 코드 " + exitCode + ")"
-                    + (details.isEmpty() ? ": PRoot가 추가 진단 출력을 반환하지 않았습니다." : ": " + details));
+                    + (details.length() == 0 ? ": PRoot가 추가 진단 출력을 반환하지 않았습니다." : ": " + details));
         }
     }
 
@@ -450,7 +463,8 @@ public class SpotifyConnectService extends Service {
         String loaderName = arm64 ? "ld-linux-aarch64.so.1" : "ld-linux-armhf.so.3";
         File libraryOverride = androidRuntime == null
                 ? resolverLibraryDir : new File(androidRuntime, "glibc/lib");
-        File loaderDir = androidRuntime == null ? new File(soloistRoot, "lib") : libraryOverride;
+        File loaderDir = androidRuntime == null && !Arm32StatCompat.needed(arm64)
+                ? new File(soloistRoot, "lib") : libraryOverride;
         String libraryPath = new File(soloistRoot, "lib").getAbsolutePath() + ":"
                 + new File(soloistRoot, "usr/lib").getAbsolutePath() + ":"
                 + new File(soloistRoot, "lib/" + architecture).getAbsolutePath() + ":"
@@ -469,7 +483,7 @@ public class SpotifyConnectService extends Service {
         builder.environment().remove("PROOT_LOADER");
         builder.environment().remove("PROOT_TMP_DIR");
         if (android.os.Build.VERSION.SDK_INT <= 28
-                && isArm64Runtime(new File(getApplicationInfo().nativeLibraryDir))) {
+                && isArm64Runtime(LegacyFiles.nativeLibraryDirectory(getApplicationInfo()))) {
             // rseq is an optional glibc optimization unavailable on older Android kernels.
             builder.environment().put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
         }
@@ -507,12 +521,17 @@ public class SpotifyConnectService extends Service {
         }
         if (match < 0) throw new IOException("포함된 glibc에서 DNS 설정 경로를 찾을 수 없습니다.");
         byte[] relativePrefix = "etc//".getBytes("US-ASCII");
-        System.arraycopy(relativePrefix, 0, libc, match, relativePrefix.length);
+
 
         File libraryDir = new File(soloistRoot, "tmp/soloist-resolver");
         if (!libraryDir.isDirectory() && !libraryDir.mkdirs() && !libraryDir.isDirectory()) {
             throw new IOException("Soloist DNS 라이브러리 폴더를 만들 수 없습니다.");
         }
+        if (Arm32StatCompat.needed(arm64)) {
+            Arm32StatCompat.prepare(source.getParentFile(), libraryDir, libc);
+            appendLog("ARM32 Soloist: Linux 2.6 fstat64 호환 로더를 준비했습니다.");
+        }
+        System.arraycopy(relativePrefix, 0, libc, match, relativePrefix.length);
         File temporary = File.createTempFile("libc-", ".tmp", libraryDir);
         try {
             try (FileOutputStream output = new FileOutputStream(temporary)) {
@@ -536,7 +555,7 @@ public class SpotifyConnectService extends Service {
             while ((line = reader.readLine()) != null) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("nameserver ")
-                        && !trimmed.substring("nameserver ".length()).trim().isEmpty()) {
+                        && trimmed.substring("nameserver ".length()).trim().length() != 0) {
                     return true;
                 }
             }
@@ -619,7 +638,7 @@ public class SpotifyConnectService extends Service {
             String details = output.toString().trim();
             if (exit != 0) {
                 throw new IOException("종료 코드 " + exit + describeProcessExit(exit)
-                        + (details.isEmpty() ? "" : " · " + details));
+                        + (details.length() == 0 ? "" : " · " + details));
             }
             return details;
         } finally {
@@ -651,7 +670,7 @@ public class SpotifyConnectService extends Service {
                 }
             }
             for (File binary : new File[] {pulse, loader, getent}) {
-                if (!binary.canExecute() && !binary.setExecutable(true, true)) {
+                if (!LegacyFiles.canExecute(binary) && !LegacyFiles.setExecutable(binary, true)) {
                     throw new IOException("실행 권한을 설정할 수 없습니다: " + binary.getName());
                 }
             }
@@ -675,7 +694,7 @@ public class SpotifyConnectService extends Service {
         clearSoloistEndpointFiles(dataDir);
 
         String apiKey = soloistApiKey == null ? "" : soloistApiKey.trim();
-        if (apiKey.isEmpty()) throw new IOException("Spotify Soloist API 키를 입력하세요.");
+        if (apiKey.length() == 0) throw new IOException("Spotify Soloist API 키를 입력하세요.");
 
         File binary = new File(filesDir, arm64 ? "soloist-arm64" : "soloist-arm32");
         if (!binary.isFile()) {
@@ -687,7 +706,7 @@ public class SpotifyConnectService extends Service {
             appendLog((arm64 ? "ARM64" : "ARM32") + " Soloist 실행 파일을 APK에서 준비합니다.");
             copyAsset(assetName, binary);
         }
-        if (!binary.canExecute() && !binary.setExecutable(true, false)) {
+        if (!LegacyFiles.canExecute(binary) && !LegacyFiles.setExecutable(binary, false)) {
             throw new IOException("Soloist 실행 파일 권한을 설정할 수 없습니다.");
         }
         boolean walkmanArm32Profile = useWalkmanArm32Profile(arm64);
@@ -794,7 +813,8 @@ public class SpotifyConnectService extends Service {
 
         boolean hostResolverAvailable = hasHostGlibcResolverConfig();
         File resolverLibraryDir = null;
-        if (androidRuntime == null && !hostResolverAvailable && reducedLoadProfile) {
+        if (androidRuntime == null && (Arm32StatCompat.needed(arm64)
+                || (!hostResolverAvailable && reducedLoadProfile))) {
             resolverLibraryDir = prepareDirectResolverLibrary(soloistRoot, arm64);
         }
         boolean directSoloist = android.os.Build.VERSION.SDK_INT < 29
@@ -1053,7 +1073,7 @@ public class SpotifyConnectService extends Service {
         if (directPulse) {
             File binary = androidPulseDir == null
                     ? new File(root, "usr/bin/pulseaudio") : new File(androidPulseDir, "bin/pulseaudio");
-            if (!binary.isFile() || (!binary.canExecute() && !binary.setExecutable(true, true))) {
+            if (!binary.isFile() || (!LegacyFiles.canExecute(binary) && !LegacyFiles.setExecutable(binary, true))) {
                 throw new IOException("PulseAudio 실행 파일을 실행할 수 없습니다.");
             }
             pulseCommand = new ArrayList<>();
@@ -1061,7 +1081,7 @@ public class SpotifyConnectService extends Service {
                 String loaderName = arm64 ? "ld-musl-aarch64.so.1" : "ld-musl-armhf.so.1";
                 File muslLoader = new File(root, "lib/" + loaderName);
                 if (!muslLoader.isFile()
-                        || (!muslLoader.canExecute() && !muslLoader.setExecutable(true, false))) {
+                        || (!LegacyFiles.canExecute(muslLoader) && !LegacyFiles.setExecutable(muslLoader, false))) {
                     throw new IOException("PulseAudio musl 로더를 실행할 수 없습니다.");
                 }
                 pulseCommand.add(muslLoader.getAbsolutePath());
@@ -1110,6 +1130,13 @@ public class SpotifyConnectService extends Service {
             pulseBuilder.environment().remove("PROOT_LOADER");
             pulseBuilder.environment().remove("PROOT_TMP_DIR");
             if (arm64) pulseBuilder.environment().put("LD_BIND_NOW", "1");
+            String kernelVersion = System.getProperty("os.version");
+            if (!arm64 && kernelVersion != null && kernelVersion.startsWith("2.6.")) {
+                File compat = new File(pulseRuntimeDir, "libpulse_mutex_compat.so");
+                copyAsset("arm32-runtime/libpulse_mutex_compat.so", compat);
+                pulseBuilder.environment().put("LD_PRELOAD", compat.getAbsolutePath());
+                appendLog("ARM32 PulseAudio: Linux 2.6 뮤텍스 호환 모드를 적용했습니다.");
+            }
             pulseBuilder.environment().put("LD_LIBRARY_PATH", libraryPath);
             if (androidPulseDir != null) {
                 pulseBuilder.environment().put("PULSE_CONFIG_PATH", pulseConfigDir.getAbsolutePath());
@@ -1164,7 +1191,7 @@ public class SpotifyConnectService extends Service {
             String failure = exit == null ? "15초 안에 연결 소켓이 준비되지 않았습니다."
                     : "프로세스 종료 코드 " + exit + describeProcessExit(exit);
             throw new IOException("PulseAudio PCM 출력 초기화 실패: " + failure
-                    + (details.isEmpty() ? "" : " · " + details));
+                    + (details.length() == 0 ? "" : " · " + details));
         } finally {
             if (!ready) currentPulse.destroy();
         }
@@ -1199,7 +1226,7 @@ public class SpotifyConnectService extends Service {
         int result = installer.waitFor();
         if (result != 0 || !sslClient.isFile()) {
             throw new IOException("Alpine ssl_client 설치 실패 (종료 코드 " + result + ")"
-                    + (output.isEmpty() ? "" : ": " + output));
+                    + (output.length() == 0 ? "" : ": " + output));
         }
         appendLog("Alpine ssl_client 준비 완료");
     }
@@ -1225,7 +1252,7 @@ public class SpotifyConnectService extends Service {
         int result = installer.waitFor();
         if (result != 0 || !gpgv.isFile()) {
             throw new IOException("Alpine gpgv 설치 실패 (종료 코드 " + result + ")"
-                    + (output.isEmpty() ? "" : ": " + output));
+                    + (output.length() == 0 ? "" : ": " + output));
         }
         appendLog("Alpine gpgv 준비 완료");
     }
@@ -1271,7 +1298,7 @@ public class SpotifyConnectService extends Service {
                 if (downloadResult != 0 || !partial.isFile()) {
                     throw new IOException("Ubuntu glibc 런타임 다운로드 실패 (종료 코드 "
                             + downloadResult + ")"
-                            + (downloadOutput.isEmpty() ? "" : ": " + downloadOutput));
+                            + (downloadOutput.length() == 0 ? "" : ": " + downloadOutput));
                 }
                 String actualSha256 = sha256File(partial);
                 if (!expectedSha256.equals(actualSha256)) {
@@ -1350,7 +1377,7 @@ public class SpotifyConnectService extends Service {
             int updateResult = updateProcess.waitFor();
             if (updateResult != 0) {
                 throw new IOException("Ubuntu 패키지 목록 갱신 실패 (종료 코드 " + updateResult + ")"
-                        + (updateOutput.isEmpty() ? "" : ": " + updateOutput));
+                        + (updateOutput.length() == 0 ? "" : ": " + updateOutput));
             }
 
             List<String> packages = prootCommand(proot, glibcRoot, nativeDir, filesDir);
@@ -1371,7 +1398,7 @@ public class SpotifyConnectService extends Service {
                     || !pulseClientLibrary.isFile() || !oggLibrary.isFile() || !ubuntuGpgv.isFile()) {
                 throw new IOException("Soloist glibc 라이브러리 설치 실패 (종료 코드 "
                         + packageResult + ")"
-                        + (packageOutput.isEmpty() ? "" : ": " + packageOutput));
+                        + (packageOutput.length() == 0 ? "" : ": " + packageOutput));
             }
             if (gpgvBridge.exists() && !gpgvBridge.delete()) {
                 appendLog("임시 APT 서명 검증 연결 파일을 정리하지 못했습니다.");
@@ -1455,17 +1482,17 @@ public class SpotifyConnectService extends Service {
         // are needed for PRoot's virtual UID 1000 and remain inaccessible to other apps.
         File directory = parent;
         while (directory != null && !"tmp".equals(directory.getName())) {
-            if (!directory.setReadable(true, false) && !directory.canRead()) {
+            if (!LegacyFiles.setReadable(directory, false) && !directory.canRead()) {
                 throw new IOException("PulseAudio 쿠키 폴더를 게스트에서 읽을 수 없습니다: "
                         + directory.getAbsolutePath());
             }
-            if (!directory.setExecutable(true, false) && !directory.canExecute()) {
+            if (!LegacyFiles.setExecutable(directory, false) && !LegacyFiles.canExecute(directory)) {
                 throw new IOException("PulseAudio 쿠키 폴더를 게스트에서 탐색할 수 없습니다: "
                         + directory.getAbsolutePath());
             }
             directory = directory.getParentFile();
         }
-        if (!target.setReadable(true, false) && !target.canRead()) {
+        if (!LegacyFiles.setReadable(target, false) && !target.canRead()) {
             throw new IOException("PulseAudio 쿠키 파일을 게스트에서 읽을 수 없습니다: "
                     + target.getAbsolutePath());
         }
@@ -1639,7 +1666,7 @@ public class SpotifyConnectService extends Service {
         } finally {
             output.close();
         }
-        if (!target.setExecutable(true, false) && !target.canExecute()) {
+        if (!LegacyFiles.setExecutable(target, false) && !LegacyFiles.canExecute(target)) {
             throw new IOException("런타임 설정 파일을 실행 가능하게 만들 수 없습니다: " + target.getAbsolutePath());
         }
     }
@@ -1672,7 +1699,7 @@ public class SpotifyConnectService extends Service {
         int result = verifier.waitFor();
         if (result != 0) {
             throw new IOException("Alpine gpgv 실행 검사 실패 (종료 코드 " + result + ")"
-                    + (output.isEmpty() ? "" : ": " + output));
+                    + (output.length() == 0 ? "" : ": " + output));
         }
         appendLog("임시 APT 서명 검증기 실행 확인 완료");
 
@@ -1692,7 +1719,7 @@ public class SpotifyConnectService extends Service {
         int configResult = configProcess.waitFor();
         if (configResult != 0 || !configOutput.contains(APT_GPGV_BRIDGE_PATH)) {
             throw new IOException("Ubuntu PATH에서 apt-key용 gpgv를 찾을 수 없습니다 (종료 코드 "
-                    + configResult + ")" + (configOutput.isEmpty() ? "" : ": " + configOutput));
+                    + configResult + ")" + (configOutput.length() == 0 ? "" : ": " + configOutput));
         }
         appendLog("APT 키 검증기 설정과 Ubuntu 실행 경로 확인 완료");
     }
@@ -1710,14 +1737,14 @@ public class SpotifyConnectService extends Service {
             throw new IOException("Alpine APK 데이터베이스 폴더를 준비할 수 없습니다: "
                     + database.getAbsolutePath());
         }
-        if (!database.setWritable(true, true) && !database.canWrite()) {
+        if (!LegacyFiles.setOwnerWritable(database) && !database.canWrite()) {
             throw new IOException("Alpine APK 데이터베이스 폴더에 쓰기 권한을 설정할 수 없습니다: "
                     + database.getAbsolutePath());
         }
         File[] entries = database.listFiles();
         if (entries != null) {
             for (File entry : entries) {
-                if (!entry.setWritable(true, true) && !entry.canWrite()) {
+                if (!LegacyFiles.setOwnerWritable(entry) && !entry.canWrite()) {
                     throw new IOException("Alpine APK DB 파일에 쓰기 권한을 설정할 수 없습니다: "
                             + entry.getName());
                 }
@@ -1761,7 +1788,7 @@ public class SpotifyConnectService extends Service {
                     lastPlayingUri = playingUri;
                 }
                 String secret = soloistApiKey;
-                String safeLine = secret == null || secret.isEmpty()
+                String safeLine = secret == null || secret.length() == 0
                         ? line : line.replace(secret, "[redacted]");
                 if (capturedOutput != null) {
                     capturedOutput.append(safeLine).append('\n');
@@ -1857,7 +1884,7 @@ public class SpotifyConnectService extends Service {
             int result = setup.waitFor();
             if (result != 0 || !fifo.exists()) {
                 throw new IOException("ARM32 BusyBox mkfifo 실패 (종료 코드 " + result + ")"
-                        + (details.isEmpty() ? "" : ": " + details));
+                        + (details.length() == 0 ? "" : ": " + details));
             }
             appendLog("ARM32 BusyBox로 PCM FIFO를 만들었습니다.");
             return;
@@ -1878,10 +1905,10 @@ public class SpotifyConnectService extends Service {
         int result = setup.waitFor();
         String details = output.toString("UTF-8").trim();
         appendLog("PRoot mkfifo 종료 코드: " + result
-                + (details.isEmpty() ? "" : " · 출력: " + details));
+                + (details.length() == 0 ? "" : " · 출력: " + details));
         if (result != 0 || !fifo.exists()) {
             throw new IOException("PRoot mkfifo 실패 (종료 코드 " + result + ")"
-                    + (details.isEmpty() ? "" : ": " + details));
+                    + (details.length() == 0 ? "" : ": " + details));
         }
         appendLog("PRoot로 PCM FIFO를 만들었습니다.");
     }
@@ -2208,7 +2235,7 @@ public class SpotifyConnectService extends Service {
     private String configuredReceiverName() {
         String name = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
                 .getString(PREFERENCE_DEVICE_NAME, "Legacy Walkman");
-        if (name.trim().isEmpty()) return "Legacy Walkman";
+        if (name.trim().length() == 0) return "Legacy Walkman";
         return name.replace('\n', ' ').replace('\r', ' ').trim();
     }
 
@@ -2258,7 +2285,7 @@ public class SpotifyConnectService extends Service {
 
         String apkEntry = "lib/" + runtimeAbi + "/" + libraryName;
         File restoredBinary = new File(getFilesDir(), "runtime-native/" + runtimeAbi + "/" + libraryName);
-        if (restoredBinary.isFile() && restoredBinary.canExecute()) {
+        if (restoredBinary.isFile() && LegacyFiles.canExecute(restoredBinary)) {
             appendLog("nativeLibraryDir에서 PRoot를 찾지 못해 앱 내부 복구본을 사용합니다.");
             return restoredBinary;
         }
@@ -2293,7 +2320,7 @@ public class SpotifyConnectService extends Service {
             String cpuAbi = android.os.Build.VERSION.SDK_INT < 21
                     ? android.os.Build.CPU_ABI + "/" + android.os.Build.CPU_ABI2
                     : "API " + android.os.Build.VERSION.SDK_INT;
-            throw new IOException("앱에서 PRoot를 찾거나 복구할 수 없습니다. ABI=" + runtimeAbi
+            throw LegacyFiles.ioException("앱에서 PRoot를 찾거나 복구할 수 없습니다. ABI=" + runtimeAbi
                     + ", CPU_ABI=" + cpuAbi + ", nativeLibraryDir="
                     + nativeDir.getAbsolutePath() + ", APK 항목=" + apkEntry + ": "
                     + error.getMessage(), error);
@@ -2303,7 +2330,7 @@ public class SpotifyConnectService extends Service {
             }
         }
 
-        if (!restoredBinary.setExecutable(true, false) && !restoredBinary.canExecute()) {
+        if (!LegacyFiles.setExecutable(restoredBinary, false) && !LegacyFiles.canExecute(restoredBinary)) {
             restoredBinary.delete();
             throw new IOException("복구한 PRoot 실행 권한을 설정할 수 없습니다: "
                     + restoredBinary.getAbsolutePath());
@@ -2348,7 +2375,7 @@ public class SpotifyConnectService extends Service {
         }
     }
 
-    private void copyAsset(String name, File target) throws Exception {
+    private void copyAsset(String name, File target) throws IOException {
         File parent = target.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         InputStream input = getAssets().open(name);
@@ -2436,13 +2463,13 @@ public class SpotifyConnectService extends Service {
                         String linkOutput = readProcessOutput(link);
                         if (link.waitFor() != 0) {
                             throw new IOException("rootfs 심볼릭 링크를 만들 수 없습니다: " + entryName
-                                    + (linkOutput.isEmpty() ? "" : ": " + linkOutput));
+                                    + (linkOutput.length() == 0 ? "" : ": " + linkOutput));
                         }
                     }
                     continue;
                 }
                 String linkName = entry.getLinkName();
-                if (linkName != null && !linkName.isEmpty()) {
+                if (linkName != null && linkName.length() != 0) {
                     if (linkName.startsWith("/")) linkName = linkName.substring(1);
                     for (String segment : linkName.split("/")) {
                         if ("..".equals(segment)) throw new SecurityException("잘못된 rootfs 링크 경로: " + linkName);
@@ -2457,7 +2484,7 @@ public class SpotifyConnectService extends Service {
                 } finally {
                     file.close();
                 }
-                if ((entry.getMode() & 0100) != 0) output.setExecutable(true, false);
+                if ((entry.getMode() & 0100) != 0) LegacyFiles.setExecutable(output, false);
             }
         } finally {
             tar.close();
@@ -2542,7 +2569,7 @@ public class SpotifyConnectService extends Service {
             output.close();
             input.close();
         }
-        if (source.canExecute() && !target.setExecutable(true, false) && !target.canExecute()) {
+        if (LegacyFiles.canExecute(source) && !LegacyFiles.setExecutable(target, false) && !LegacyFiles.canExecute(target)) {
             throw new IOException("rootfs 하드 링크 파일의 실행 권한을 설정할 수 없습니다: " + target.getAbsolutePath());
         }
     }
@@ -2742,7 +2769,7 @@ public class SpotifyConnectService extends Service {
             try {
                 android.system.Os.symlink(linkTarget, output.getAbsolutePath());
             } catch (android.system.ErrnoException error) {
-                throw new IOException("rootfs 심볼릭 링크 오류: " + output.getAbsolutePath()
+                throw LegacyFiles.ioException("rootfs 심볼릭 링크 오류: " + output.getAbsolutePath()
                         + " (errno=" + error.errno + "): " + error.getMessage(), error);
             }
         }
@@ -2753,7 +2780,7 @@ public class SpotifyConnectService extends Service {
                         android.system.Os.lstat(file.getAbsolutePath()).st_mode);
             } catch (android.system.ErrnoException error) {
                 if (error.errno == android.system.OsConstants.ENOENT) return false;
-                throw new IOException("rootfs 항목을 확인할 수 없습니다: " + file.getAbsolutePath(), error);
+                throw LegacyFiles.ioException("rootfs 항목을 확인할 수 없습니다: " + file.getAbsolutePath(), error);
             }
         }
 
@@ -2761,7 +2788,7 @@ public class SpotifyConnectService extends Service {
             try {
                 android.system.Os.link(source.getAbsolutePath(), target.getAbsolutePath());
             } catch (android.system.ErrnoException error) {
-                throw new IOException("rootfs 하드 링크 오류 (errno=" + error.errno + "): "
+                throw LegacyFiles.ioException("rootfs 하드 링크 오류 (errno=" + error.errno + "): "
                         + error.getMessage(), error);
             }
         }
@@ -2773,7 +2800,7 @@ public class SpotifyConnectService extends Service {
                 stat = android.system.Os.lstat(path);
             } catch (android.system.ErrnoException error) {
                 if (error.errno == android.system.OsConstants.ENOENT) return;
-                throw new IOException("rootfs 항목을 확인할 수 없습니다: " + path, error);
+                throw LegacyFiles.ioException("rootfs 항목을 확인할 수 없습니다: " + path, error);
             }
 
             if (android.system.OsConstants.S_ISDIR(stat.st_mode)) {
@@ -2783,14 +2810,14 @@ public class SpotifyConnectService extends Service {
                 try {
                     android.system.Os.remove(path);
                 } catch (android.system.ErrnoException error) {
-                    throw new IOException("임시 런타임 폴더를 지울 수 없습니다: " + path, error);
+                    throw LegacyFiles.ioException("임시 런타임 폴더를 지울 수 없습니다: " + path, error);
                 }
             } else {
                 try {
                     android.system.Os.remove(path);
                 } catch (android.system.ErrnoException error) {
                     if (error.errno != android.system.OsConstants.ENOENT) {
-                        throw new IOException("임시 런타임 파일을 지울 수 없습니다: " + path, error);
+                        throw LegacyFiles.ioException("임시 런타임 파일을 지울 수 없습니다: " + path, error);
                     }
                 }
             }
@@ -2835,8 +2862,8 @@ public class SpotifyConnectService extends Service {
         }
         service.sleepDeadline = deadline;
         service.sleepWallClock = wallClock;
-        service.audioPreferences.edit().putLong(SLEEP_DEADLINE, deadline)
-                .putBoolean(SLEEP_WALL_CLOCK, wallClock).apply();
+        LegacyPreferences.apply(service.audioPreferences.edit().putLong(SLEEP_DEADLINE, deadline)
+                .putBoolean(SLEEP_WALL_CLOCK, wallClock));
         service.armSleepTimer();
         return true;
     }
@@ -2885,7 +2912,7 @@ public class SpotifyConnectService extends Service {
 
     private void clearSleepTimer() {
         sleepDeadline = 0L;
-        audioPreferences.edit().remove(SLEEP_DEADLINE).remove(SLEEP_WALL_CLOCK).apply();
+        LegacyPreferences.apply(audioPreferences.edit().remove(SLEEP_DEADLINE).remove(SLEEP_WALL_CLOCK));
         sleepHandler.removeCallbacks(sleepExpiry);
         android.app.AlarmManager alarms = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
         if (alarms != null) alarms.cancel(sleepAlarmIntent());
@@ -2944,7 +2971,7 @@ public class SpotifyConnectService extends Service {
 
     void rememberSpotifyVolume(int volume) {
         if (volume >= 0 && volume <= 100 && volume != savedSpotifyVolume()) {
-            audioPreferences.edit().putInt(PREFERENCE_SPOTIFY_VOLUME, volume).apply();
+            LegacyPreferences.apply(audioPreferences.edit().putInt(PREFERENCE_SPOTIFY_VOLUME, volume));
         }
     }
 
@@ -2975,8 +3002,8 @@ public class SpotifyConnectService extends Service {
 
     public static void clearLogs(Context context) {
         synchronized (LOG_LOCK) {
-            context.getSharedPreferences(LOG_PREFERENCES_NAME, Context.MODE_PRIVATE)
-                    .edit().remove(LOG_PREFERENCES_KEY).apply();
+            LegacyPreferences.apply(context.getSharedPreferences(LOG_PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit().remove(LOG_PREFERENCES_KEY));
         }
     }
 
@@ -2987,14 +3014,14 @@ public class SpotifyConnectService extends Service {
         synchronized (LOG_LOCK) {
             SharedPreferences preferences = getSharedPreferences(LOG_PREFERENCES_NAME, MODE_PRIVATE);
             String previous = preferences.getString(LOG_PREFERENCES_KEY, "");
-            snapshot = previous.isEmpty() ? entry : previous + "\n" + entry;
+            snapshot = previous.length() == 0 ? entry : previous + "\n" + entry;
             if (snapshot.length() > MAX_LOG_CHARACTERS) {
                 int start = snapshot.indexOf('\n', snapshot.length() - MAX_LOG_CHARACTERS);
                 snapshot = start >= 0
                         ? snapshot.substring(start + 1)
                         : snapshot.substring(snapshot.length() - MAX_LOG_CHARACTERS);
             }
-            preferences.edit().putString(LOG_PREFERENCES_KEY, snapshot).apply();
+            LegacyPreferences.apply(preferences.edit().putString(LOG_PREFERENCES_KEY, snapshot));
         }
         Log.i(TAG, entry);
         Intent update = new Intent(ACTION_UPDATE);

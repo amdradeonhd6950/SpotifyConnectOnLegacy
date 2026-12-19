@@ -8,7 +8,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.17 Beta.** Android 4.0\~17(API 14\~37)의 ARM 기기를 대상으로 합니다. 재생 호환성은 기기의 커널, 오디오 드라이버와 런타임 ABI에 따라 달라집니다. Android에서 실행하는 Soloist는 Spotify의 공식 지원 대상이 아닙니다.
+> **0.21 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
 
 ## 다운로드
 
@@ -57,6 +57,23 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - 지정 시각 또는 지정한 분 수 뒤에 재생과 리시버를 중지하는 종료 타이머
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
+
+## 0.21 Beta 변경 사항
+
+- Android 버전별 앨범아트 HTTPS 연결 방식을 적용하고 캐시 및 재시도를 추가했습니다.
+
+## 0.20 Beta 변경 사항
+
+- Linux 2.6 ARM32에서 Soloist를 직접 실행할 수 있도록 파일 정보 조회를 보완했습니다.
+
+## 0.19 Beta 변경 사항
+
+- Motorola RAZR XT910 등 Linux 2.6 ARM32 기기에서 PulseAudio가 뮤텍스의 우선순위 상속을 사용할 수 없을 때 일반 뮤텍스로 시작하도록 수정했습니다.
+
+## 0.18 Beta 변경 사항
+
+- 구형 Android의 테마, 메뉴, 설정 저장 및 재생 알림 경로를 추가했습니다.
+- Android Studio에서 프로젝트 루트를 열고 `legacy32Debug` 변형으로 빌드할 수 있습니다.
 
 ## 0.17 Beta 변경 사항
 
@@ -145,7 +162,7 @@ Sony의 원본 렌더러는 ARM32용입니다. Universal이 ARM64로 실행되�
 
 ## 기기 및 빌드 변형
 
-앱의 `minSdk`는 14(Android 4.0)이며 지원 ABI는 ARMv7/ARM32와 ARM64입니다. x86 기기는 지원하지 않습니다.
+두 변형의 `minSdk`는 8(Android 2.2)입니다. 지원 ABI는 ARMv7/ARM32와 ARM64입니다. x86 기기는 지원하지 않습니다.
 
 | 변형 | ABI | 용도 |
 | --- | --- | --- |
@@ -154,7 +171,7 @@ Sony의 원본 렌더러는 ARM32용입니다. Universal이 ARM64로 실행되�
 
 ARM64 기기에서 앱과 네이티브 런타임을 모두 32비트로 실행하려면 `legacy32` 빌드를 사용하세요. 이 변형은 별도 application ID를 사용하므로 `universal` 앱과 나란히 설치할 수 있습니다.
 
-빌드 설정은 `minSdk 14`, `targetSdk 36`, `compileSdk 37`입니다.
+빌드 설정은 `minSdk 8`, `targetSdk 36`, `compileSdk 37`입니다.
 
 ## 종료 타이머
 

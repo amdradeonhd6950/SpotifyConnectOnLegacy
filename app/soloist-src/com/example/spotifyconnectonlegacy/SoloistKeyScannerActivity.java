@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @SuppressWarnings("deprecation")
+@android.annotation.TargetApi(9)
 public final class SoloistKeyScannerActivity extends Activity implements SurfaceHolder.Callback {
     static final String EXTRA_KEY = "soloist_key_qr";
 
@@ -81,7 +82,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
         LinearLayout screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         screen.setBackgroundColor(0xFF121212);
-        screen.setFitsSystemWindows(true);
+        if (Build.VERSION.SDK_INT >= 14) screen.setFitsSystemWindows(true);
 
         TextView title = new TextView(this);
         title.setText(languageResources.getString(R.string.qr_title));
@@ -97,8 +98,10 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
         preview = new SurfaceView(this);
         preview.getHolder().addCallback(this);
         previewFrame.addView(preview, centered(-1, -1));
-        previewFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop,
-                oldRight, oldBottom) -> updatePreviewLayout());
+        if (Build.VERSION.SDK_INT >= 11) {
+            previewFrame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop,
+                    oldRight, oldBottom) -> updatePreviewLayout());
+        }
 
         guide = new View(this);
         GradientDrawable frame = new GradientDrawable();
@@ -231,7 +234,8 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
 
             List<String> focusModes = parameters.getSupportedFocusModes();
             manualFocus = false;
-            if (focusModes != null && focusModes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
+            if (Build.VERSION.SDK_INT >= 14 && focusModes != null
+                    && focusModes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
                 parameters.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
             } else if (focusModes != null && focusModes.contains(Camera.Parameters.FOCUS_MODE_AUTO)) {
                 parameters.setFocusMode(Camera.Parameters.FOCUS_MODE_AUTO);
@@ -371,7 +375,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
     }
 
     private static boolean isKeyText(String key) {
-        if (key.isEmpty() || key.length() > MAX_KEY_LENGTH || key.contains("://")) return false;
+        if (key.length() == 0 || key.length() > MAX_KEY_LENGTH || key.contains("://")) return false;
         for (int index = 0; index < key.length(); index++) {
             char character = key.charAt(index);
             if (character <= ' ' || character > '~') return false;

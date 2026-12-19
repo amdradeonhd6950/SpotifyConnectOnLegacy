@@ -8,7 +8,7 @@
 
 ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーにする非公式の実験的アプリです。Spotify Soloist を実行し、PulseAudio の PCM 出力を Android の `AudioTrack` に送ります。
 
-> **0.17 Beta.** ARM 搭載の Android 4.0～17（API 14～37）が対象です。再生の互換性はカーネル、オーディオドライバー、ランタイム ABI によって異なります。Spotify は Android 上の Soloist を公式にはサポートしていません。
+> **0.21 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
 
 ## ダウンロード
 
@@ -48,7 +48,7 @@ ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーに�
 
 ## ソースからビルド
 
-Git LFS をインストールしてリポジトリを複製し、プロジェクトルートで `git lfs pull` を実行します。Android Studio で SDK のセットアップを済ませ、ルートから Gradle ラッパーを実行します。既定の APK に Soloist 実行ファイルは含まれません。`minSdk` は 14、`targetSdk` は 36、`compileSdk` は 37 です。x86 は対象外です。Legacy32 は Universal と同じ端末にインストールできます。
+Git LFS をインストールしてリポジトリを複製し、プロジェクトルートで `git lfs pull` を実行します。Android Studio で SDK のセットアップを済ませ、ルートから Gradle ラッパーを実行します。既定の APK に Soloist 実行ファイルは含まれません。両バリアントの `minSdk` は 8、`targetSdk` は 36、`compileSdk` は 37 です。x86 は対象外です。Legacy32 は Universal と同じ端末にインストールできます。
 
 ```powershell
 .\gradlew.bat :app:assembleUniversalDebug
@@ -73,6 +73,10 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 
 ## 更新履歴
 
+- 0.21 Beta – Android のバージョンに応じたアルバムアートの HTTPS 接続、キャッシュ、再試行を追加しました。
+- 0.20 Beta – Linux 2.6 の ARM32 端末で Soloist を直接実行するために、ファイル情報の取得を修正しました。
+- 0.19 Beta – Linux 2.6 の ARM32 端末で優先度継承が利用できない場合、PulseAudio は通常のミューテックスを使用します。
+- 0.18 Beta – 古い Android 向けにテーマ、メニュー、設定の保存、再生通知を調整しました。
 - 0.17 Beta – ビジュアライザーのピクセル合成、音声解析、水面描画、フレームのスケジューリングを最適化しました。
 
 <details>

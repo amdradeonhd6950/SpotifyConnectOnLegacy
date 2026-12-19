@@ -12,6 +12,11 @@ PRoot ARMv7 static runtime
 - Source: https://github.com/upleung/proot-releases (synced from https://github.com/proot-me/proot)
 - License text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 
+PulseAudio mutex compatibility library (ARMv7)
+- Project source: tools/pulseaudio-mutex-compat.c
+- Rebuild with Zig 0.14.1 using tools/build-pulseaudio-mutex-compat.ps1.
+- Loaded only by the ARM32 PulseAudio process on Linux 2.6.
+
 Alpine Linux ARMv7 minirootfs
 - Version: 3.24.3, SHA-256 dc1ddfaf03ede4be79ad7475490f6b7859dbcbbbbb85150aa1ee013b4bc2f0c1
 - The bundled BusyBox build includes its TLS client and Alpine OpenSSL 3 libraries.

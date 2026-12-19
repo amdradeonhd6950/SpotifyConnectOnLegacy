@@ -35,7 +35,7 @@ final class AppLanguage {
         SharedPreferences.Editor editor = preferences(context).edit();
         if (index == 0) editor.remove(PREFERENCE_LANGUAGE);
         else editor.putString(PREFERENCE_LANGUAGE, TAGS[index]);
-        editor.apply();
+        LegacyPreferences.apply(editor);
     }
 
     static Resources resources(Context context) {

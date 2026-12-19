@@ -363,7 +363,7 @@ final class DockVisualizer extends View {
             long copyStarted = System.nanoTime();
             if (alchemyFrame == null) {
                 alchemyFrame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                alchemyFrame.setHasAlpha(false);
+                if (Build.VERSION.SDK_INT >= 12) alchemyFrame.setHasAlpha(false);
             }
             // The worker writes only its other array until the next UI hand-off.
             alchemyFrame.setPixels(latestPixels, 0, width, 0, 0, width, height);

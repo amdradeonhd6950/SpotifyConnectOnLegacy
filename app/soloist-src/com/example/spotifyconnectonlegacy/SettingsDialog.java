@@ -42,13 +42,17 @@ final class SettingsDialog extends Dialog {
     private final ScrollView scroll;
 
     SettingsDialog(Activity activity, String title) {
-        super(activity, android.R.style.Theme_Holo_Dialog_NoActionBar);
+        super(activity, android.os.Build.VERSION.SDK_INT >= 14
+                ? android.R.style.Theme_Holo_Dialog_NoActionBar
+                : android.R.style.Theme_Dialog);
         setTitle(title);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Window window = getWindow();
         window.setBackgroundDrawableResource(android.R.color.transparent);
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        window.setDimAmount(0.64f);
+        WindowManager.LayoutParams attributes = window.getAttributes();
+        attributes.dimAmount = 0.64f;
+        window.setAttributes(attributes);
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         setCanceledOnTouchOutside(true);
@@ -89,7 +93,8 @@ final class SettingsDialog extends Dialog {
     }
 
     private void updateWindowWidth() {
-        int availableDp = getContext().getResources().getConfiguration().screenWidthDp;
+        int availableDp = android.os.Build.VERSION.SDK_INT >= 13
+                ? getContext().getResources().getConfiguration().screenWidthDp : 0;
         int available = availableDp > 0 ? dp(availableDp)
                 : getContext().getResources().getDisplayMetrics().widthPixels;
         int width = Math.min(dp(460), Math.max(1, available - dp(32)));
@@ -287,7 +292,7 @@ final class SettingsDialog extends Dialog {
     private Button button(String text) {
         Button button = new Button(getContext());
         button.setText(text);
-        button.setAllCaps(false);
+        if (android.os.Build.VERSION.SDK_INT >= 14) button.setAllCaps(false);
         button.setTextSize(14);
         button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setTextColor(TEXT);

@@ -35,7 +35,7 @@ public final class SoloistApiKeyStore {
         SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         if (Build.VERSION.SDK_INT < 23) return preferences.getString(KEY_LEGACY, "");
         String encoded = preferences.getString(KEY_CIPHERTEXT, "");
-        return encoded.isEmpty() ? "" : Api23Crypto.decrypt(encoded);
+        return encoded.length() == 0 ? "" : Api23Crypto.decrypt(encoded);
     }
 
     public static void save(Context context, String apiKey) throws Exception {

@@ -32,9 +32,8 @@ final class SoloistPlaybackNotification {
 
     private final SpotifyConnectService service;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final OkHttpClient client = new OkHttpClient.Builder()
-            .pingInterval(30, TimeUnit.SECONDS)
-            .build();
+    private final OkHttpClient client = Build.VERSION.SDK_INT >= 9
+            ? new OkHttpClient.Builder().pingInterval(30, TimeUnit.SECONDS).build() : null;
     private final Runnable reconnect = this::connect;
     private final Api21Media media;
     private File portFile;
@@ -104,7 +103,7 @@ final class SoloistPlaybackNotification {
     }
 
     private void connect() {
-        if (portFile == null || socket != null || !service.isReceiverRunning()) return;
+        if (client == null || portFile == null || socket != null || !service.isReceiverRunning()) return;
         int port;
         try {
             port = Integer.parseInt(SoloistMainActivity.readSmallFile(portFile).trim());
@@ -231,7 +230,7 @@ final class SoloistPlaybackNotification {
             case "track_changed":
             case "playback_changed":
                 String state = event.optString("status");
-                if (!state.isEmpty()) playing = "playing".equals(state);
+                if (state.length() != 0) playing = "playing".equals(state);
                 if (!"playback_changed".equals(type)) updateTrack(event.optJSONObject("item"));
                 break;
             default:
@@ -258,7 +257,7 @@ final class SoloistPlaybackNotification {
         artist = SoloistMainActivity.trackArtists(item, decorations);
         albumName = nameOf(album);
         String cover = SoloistMainActivity.selectBestCover(visual == null ? null : visual.optJSONArray("cover"));
-        if (cover.isEmpty() && albumVisual != null) {
+        if (cover.length() == 0 && albumVisual != null) {
             cover = SoloistMainActivity.selectBestCover(albumVisual.optJSONArray("cover"));
         }
         updateArtwork(cover);
@@ -278,11 +277,29 @@ final class SoloistPlaybackNotification {
         });
     }
 
+    Notification makeLegacyNotification(PendingIntent open) {
+        Notification notification = new Notification(android.R.drawable.ic_media_play, null, 0);
+        notification.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_ONLY_ALERT_ONCE;
+        notification.contentIntent = open;
+        android.content.res.Resources strings = AppLanguage.resources(service);
+        RemoteViews views = new RemoteViews(service.getPackageName(), R.layout.notification_playback);
+        views.setTextViewText(R.id.notification_track,
+                title.length() == 0 ? strings.getString(R.string.app_name) : title);
+        views.setTextViewText(R.id.notification_details,
+                artist.length() == 0 ? strings.getString(R.string.connect_waiting) : artist);
+        views.setViewVisibility(R.id.notification_previous, android.view.View.GONE);
+        views.setViewVisibility(R.id.notification_toggle, android.view.View.GONE);
+        views.setViewVisibility(R.id.notification_next, android.view.View.GONE);
+        notification.contentView = views;
+        return notification;
+    }
+
+    @TargetApi(11)
     void apply(Notification.Builder builder, PendingIntent open) {
         android.content.res.Resources strings = AppLanguage.resources(service);
-        String displayTitle = title.isEmpty() ? "Spotify Connect on Legacy" : title;
-        String details = artist.isEmpty() ? albumName : albumName.isEmpty() ? artist : artist + " · " + albumName;
-        if (details.isEmpty()) details = strings.getString(R.string.connect_waiting);
+        String displayTitle = title.length() == 0 ? "Spotify Connect on Legacy" : title;
+        String details = artist.length() == 0 ? albumName : albumName.length() == 0 ? artist : artist + " · " + albumName;
+        if (details.length() == 0) details = strings.getString(R.string.connect_waiting);
         builder.setContentTitle(displayTitle).setContentText(details).setLargeIcon(artwork);
         if (!connected) {
             if (media != null) media.release();

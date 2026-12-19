@@ -38,7 +38,7 @@ final class SoloistFileImporter {
                 else copyExecutable(input, output, strings);
             }
             validateElf(temporary, arm64, strings);
-            if (!temporary.setExecutable(true, true)) {
+            if (!LegacyFiles.setExecutable(temporary, true)) {
                 throw new IOException(strings.getString(R.string.import_executable_permission));
             }
             // Android renames within the same directory atomically, replacing any previous version.
@@ -86,7 +86,9 @@ final class SoloistFileImporter {
             }
             if (!found) throw new IOException(strings.getString(R.string.import_missing_entry));
         } catch (EOFException error) {
-            throw new IOException(strings.getString(R.string.import_archive_truncated), error);
+            IOException failure = new IOException(strings.getString(R.string.import_archive_truncated));
+            failure.initCause(error);
+            throw failure;
         }
     }
 
