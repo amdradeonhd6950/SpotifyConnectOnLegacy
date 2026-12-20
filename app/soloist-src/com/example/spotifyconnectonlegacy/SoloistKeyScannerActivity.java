@@ -132,6 +132,7 @@ public final class SoloistKeyScannerActivity extends Activity implements Surface
         cancel.setOnClickListener(v -> finish());
         buttons.addView(cancel);
 
+        AppFont.apply(screen, AppFont.current(this));
         setContentView(screen);
     }
 

@@ -32,6 +32,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.BufferedReader;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -55,6 +57,8 @@ public class SpotifyConnectService extends Service {
     public static final String EXTRA_COVER = "cover";
     public static final String EXTRA_COVER_FILE = "cover_file";
     public static final String EXTRA_LOG = "receiver_log";
+    static final String EXTRA_REMOTE_VOLUME_CHANGED = "remote_volume_changed";
+    private static final String PREFERENCE_REMOTE_VOLUME_PORT = "remote_volume_port";
     public static final String PREFERENCES_NAME = "receiver_settings";
     public static final String PREFERENCE_DEVICE_NAME = "receiver_name";
     private static final String PREFERENCE_SPOTIFY_VOLUME = "soloist_spotify_volume";
@@ -122,6 +126,7 @@ public class SpotifyConnectService extends Service {
     private WifiManager.MulticastLock multicastLock;
     private Thread worker;
     private SoloistPlaybackNotification playbackNotification;
+    private volatile RemoteVolumeServer remoteVolume;
     private static final String SLEEP_DEADLINE = "sleep_timer_deadline";
     private static final String SLEEP_WALL_CLOCK = "sleep_timer_wall_clock";
     private final android.os.Handler sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -2853,6 +2858,153 @@ public class SpotifyConnectService extends Service {
         }
     }
 
+    static String remoteVolumeUrl() {
+        SpotifyConnectService service = instance;
+        if (service == null || !service.running) return null;
+        RemoteVolumeServer server = service.remoteVolume;
+        return server != null && server.isOpen() ? server.url() : null;
+    }
+
+    static int remoteVolumePort(Context context) {
+        return context.getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                .getInt(PREFERENCE_REMOTE_VOLUME_PORT, 0);
+    }
+
+    static String enableRemoteVolume(int port) throws IOException {
+        SpotifyConnectService service = instance;
+        return service == null ? null : service.startRemoteVolume(port);
+    }
+
+    static void disableRemoteVolume() {
+        SpotifyConnectService service = instance;
+        if (service != null) service.stopRemoteVolume();
+    }
+
+    private synchronized String startRemoteVolume(int port) throws IOException {
+        if (!running || sleepStopping) return null;
+        if (port < 0 || port > 65535) throw new IllegalArgumentException("Invalid remote volume port");
+        InetAddress address = remoteVolumeAddress();
+        if (address == null) return null;
+        RemoteVolumeServer previous = remoteVolume;
+        if (previous != null && previous.matches(address, port)
+                && (port != 0 || remoteVolumePort(this) == 0)) {
+            rememberRemoteVolumePort(port);
+            return previous.url();
+        }
+
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio == null) return null;
+        RemoteVolumeServer next = new RemoteVolumeServer(address, port, readRaw(R.raw.remote_volume),
+                readRaw(R.raw.remote_volume_script), level -> remoteVolumeState(audio, level));
+        try {
+            next.start();
+        } catch (RuntimeException error) {
+            next.close();
+            throw error;
+        }
+        remoteVolume = next;
+        if (previous != null) previous.close();
+        rememberRemoteVolumePort(port);
+        notifyRemoteVolumeChanged();
+        return next.url();
+    }
+
+    private void rememberRemoteVolumePort(int port) {
+        if (remoteVolumePort(this) != port) {
+            LegacyPreferences.apply(audioPreferences.edit().putInt(PREFERENCE_REMOTE_VOLUME_PORT, port));
+        }
+    }
+
+    private synchronized void stopRemoteVolume() {
+        if (remoteVolume != null) {
+            remoteVolume.close();
+            remoteVolume = null;
+            notifyRemoteVolumeChanged();
+        }
+    }
+
+    private void notifyRemoteVolumeChanged() {
+        sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName())
+                .putExtra(EXTRA_REMOTE_VOLUME_CHANGED, true));
+    }
+
+    @SuppressWarnings("deprecation")
+    private InetAddress remoteVolumeAddress() throws IOException {
+        android.net.ConnectivityManager manager = (android.net.ConnectivityManager)
+                getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) return null;
+        if (android.os.Build.VERSION.SDK_INT >= 21) return Api21VolumeNetwork.findAddress(manager);
+
+        android.net.NetworkInfo wifiNetwork =
+                manager.getNetworkInfo(android.net.ConnectivityManager.TYPE_WIFI);
+        if (wifiNetwork == null || !wifiNetwork.isConnected()) return null;
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        DhcpInfo dhcp = wifi == null ? null : wifi.getDhcpInfo();
+        if (dhcp == null) return null;
+        int ip = dhcp.ipAddress;
+        InetAddress address = InetAddress.getByAddress(new byte[]{
+                (byte) ip, (byte) (ip >>> 8), (byte) (ip >>> 16), (byte) (ip >>> 24)
+        });
+        return address.isSiteLocalAddress() ? address : null;
+    }
+
+    private byte[] readRaw(int resource) throws IOException {
+        InputStream input = getResources().openRawResource(resource);
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[2048];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return output.toByteArray();
+        } finally {
+            input.close();
+        }
+    }
+
+    private String remoteVolumeState(AudioManager audio, Integer level) {
+        if (!running || sleepStopping || !playbackNotification.hasActivePlayback()) return null;
+        int stream = AudioManager.STREAM_MUSIC;
+        int min = android.os.Build.VERSION.SDK_INT >= 28 ? Api28Volume.minimum(audio) : 0;
+        int max = audio.getStreamMaxVolume(stream);
+        boolean fixed = android.os.Build.VERSION.SDK_INT >= 21 && Api21VolumeNetwork.isFixed(audio);
+        if (level != null) {
+            if (level < min || level > max) throw new IllegalArgumentException("Volume out of range");
+            if (!fixed) audio.setStreamVolume(stream, level, 0);
+        }
+        return "{\"min\":" + min + ",\"max\":" + max + ",\"level\":"
+                + audio.getStreamVolume(stream) + ",\"fixed\":" + fixed + "}";
+    }
+
+    @android.annotation.TargetApi(21)
+    private static final class Api21VolumeNetwork {
+        static InetAddress findAddress(android.net.ConnectivityManager manager) {
+            for (android.net.Network network : manager.getAllNetworks()) {
+                android.net.NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+                if (capabilities == null || !(capabilities.hasTransport(
+                        android.net.NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(
+                        android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+                android.net.LinkProperties properties = manager.getLinkProperties(network);
+                if (properties == null) continue;
+                for (android.net.LinkAddress link : properties.getLinkAddresses()) {
+                    InetAddress address = link.getAddress();
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) return address;
+                }
+            }
+            return null;
+        }
+
+        static boolean isFixed(AudioManager audio) {
+            return audio.isVolumeFixed();
+        }
+    }
+
+    @android.annotation.TargetApi(28)
+    private static final class Api28Volume {
+        static int minimum(AudioManager audio) {
+            return audio.getStreamMinVolume(AudioManager.STREAM_MUSIC);
+        }
+    }
+
     static boolean setReceiverSleepTimer(long deadline, boolean wallClock) {
         SpotifyConnectService service = instance;
         if (service == null || !service.running || service.sleepStopping) return false;
@@ -3045,6 +3197,7 @@ public class SpotifyConnectService extends Service {
 
     private synchronized void stopReceiverResources() {
         running = false;
+        stopRemoteVolume();
         playbackNotification.stop();
         Process current = process;
         process = null;

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Remote volume</title>
+    <style>
+        :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+        body { margin: 0; padding: 2rem 1rem; background: #121212; color: #f5f6f5; }
+        main { max-width: 26rem; margin: 8vh auto 0; padding: 1.5rem; background: #242424; border-radius: 1rem; }
+        h1 { margin-top: 0; font-size: 1.4rem; }
+        label, output { display: block; }
+        output { margin-top: .6rem; font-size: 2rem; font-variant-numeric: tabular-nums; }
+        input { width: 100%; min-height: 44px; margin: .5rem 0; accent-color: #1ed760; }
+        p { margin-bottom: 0; color: #c6c6c6; }
+    </style>
+    <script src="/volume.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1>Remote volume</h1>
+        <label for="volume">Device media volume</label>
+        <output id="level" for="volume">—</output>
+        <input id="volume" type="range" min="0" max="1" value="0" disabled>
+        <p id="status" role="status">Connecting…</p>
+        <noscript><p>Enable JavaScript in your browser to adjust the volume.</p></noscript>
+    </main>
+</body>
+</html>

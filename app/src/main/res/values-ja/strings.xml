@@ -176,4 +176,22 @@
     <plurals name="track_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
+    <string name="remote_volume">リモート音量</string>
+    <string name="remote_volume_enable">オンにする</string>
+    <string name="remote_volume_disable">オフにする</string>
+    <string name="remote_volume_requires_receiver">リモート音量を使うにはレシーバーを起動してください。</string>
+    <string name="remote_volume_setup">信頼できる Wi-Fi または有線ネットワークで、音楽の再生中に別のスマートフォンのブラウザーからこの端末のメディア音量を調整できます。</string>
+    <string name="remote_volume_unavailable">レシーバーをプライベート IPv4 アドレスのあるローカルネットワークに接続して、もう一度お試しください。</string>
+    <string name="remote_volume_open">同じネットワークで QR コードを読み取るか、リンク全体をブラウザーで開いてください。有効中はリンクを知っている人が音量を調整できます。</string>
+    <string name="remote_volume_qr">リモート音量リンクの QR コード</string>
+    <string name="remote_volume_change_port">ポートを変更</string>
+    <string name="remote_volume_port_hint">ポート番号（1～65535、自動割り当ては 0）</string>
+    <string name="remote_volume_port_unavailable">ポートを開けませんでした。別のポート番号を選ぶか、0 を入力して自動で割り当ててください。</string>
+    <string name="app_font">アプリのフォント</string>
+    <string name="app_font_system">システムフォントを使用中です。</string>
+    <string name="app_font_custom">カスタムフォントを使用中です。</string>
+    <string name="app_font_choose">TTF ファイルを選択</string>
+    <string name="app_font_reset">システムフォントに戻す</string>
+    <string name="app_font_import_error">フォントを読み込めませんでした。32 MB 以下の有効な TTF ファイルを選択してください。</string>
+    <string name="app_font_reset_error">システムフォントに戻せませんでした。</string>
 </resources>

@@ -40,6 +40,7 @@ final class SoloistPlaybackNotification {
     private WebSocket socket;
     private boolean connected;
     private boolean activeDevice;
+    private volatile boolean activePlayback;
     private int restoringVolume = -1;
     private long volumeRestoreDeadline;
     private long reconnectDelayMs = 750L;
@@ -63,6 +64,10 @@ final class SoloistPlaybackNotification {
 
     boolean isPlaying() {
         return playing;
+    }
+
+    boolean hasActivePlayback() {
+        return activePlayback;
     }
 
     boolean wasAuthenticated() {
@@ -89,6 +94,7 @@ final class SoloistPlaybackNotification {
             artworkCall = null;
             connected = false;
             activeDevice = false;
+            activePlayback = false;
             restoringVolume = -1;
             playing = false;
             title = artist = albumName = artworkUrl = "";
@@ -160,6 +166,7 @@ final class SoloistPlaybackNotification {
             if (!isCurrent(connection)) return;
             socket = null;
             connected = false;
+            activePlayback = false;
             service.refreshPlaybackNotification();
             scheduleReconnect();
         });
@@ -214,6 +221,7 @@ final class SoloistPlaybackNotification {
     private void handleEvent(JSONObject event) {
         String type = event.optString("type");
         updateConnectVolume(event, type);
+        if (!activeDevice) activePlayback = false;
         switch (type) {
             case "auth_state":
                 if (event.optBoolean("logged_in")) {
@@ -230,7 +238,10 @@ final class SoloistPlaybackNotification {
             case "track_changed":
             case "playback_changed":
                 String state = event.optString("status");
-                if (state.length() != 0) playing = "playing".equals(state);
+                if (state.length() != 0) {
+                    playing = "playing".equals(state);
+                    activePlayback = connected && activeDevice && playing;
+                }
                 if (!"playback_changed".equals(type)) updateTrack(event.optJSONObject("item"));
                 break;
             default:

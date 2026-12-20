@@ -176,4 +176,22 @@
     <plurals name="track_count">
         <item quantity="other">%1$d 首</item>
     </plurals>
+    <string name="remote_volume">遠端音量</string>
+    <string name="remote_volume_enable">開啟</string>
+    <string name="remote_volume_disable">關閉</string>
+    <string name="remote_volume_requires_receiver">請先啟動接收器，再開啟遠端音量。</string>
+    <string name="remote_volume_setup">連上可信任的 Wi-Fi 或有線網路後，可在播放音樂時用另一支手機的瀏覽器調整這部裝置的媒體音量。</string>
+    <string name="remote_volume_unavailable">請將接收器連上有私有 IPv4 位址的區域網路，然後再試一次。</string>
+    <string name="remote_volume_open">在同一網路上掃描 QR 碼，或在瀏覽器開啟完整連結。功能開啟時，持有連結的人都能調整音量。</string>
+    <string name="remote_volume_qr">遠端音量連結 QR 碼</string>
+    <string name="remote_volume_change_port">變更連接埠</string>
+    <string name="remote_volume_port_hint">連接埠（1–65535，輸入 0 自動分配）</string>
+    <string name="remote_volume_port_unavailable">無法開啟此連接埠。請選擇其他連接埠，或輸入 0 自動分配。</string>
+    <string name="app_font">應用程式字型</string>
+    <string name="app_font_system">目前使用系統字型。</string>
+    <string name="app_font_custom">目前使用自訂字型。</string>
+    <string name="app_font_choose">選擇 TTF 檔案</string>
+    <string name="app_font_reset">使用系統字型</string>
+    <string name="app_font_import_error">無法載入字型。請選擇 32 MB 以下的有效 TTF 檔案。</string>
+    <string name="app_font_reset_error">無法恢復系統字型。</string>
 </resources>

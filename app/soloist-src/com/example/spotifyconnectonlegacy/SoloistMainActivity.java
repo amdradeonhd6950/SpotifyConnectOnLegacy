@@ -56,7 +56,15 @@ public class SoloistMainActivity extends Activity {
     private static final int REQUEST_ARM64 = 501;
     private static final int REQUEST_ARM32 = 502;
     private static final int REQUEST_SOLOIST_KEY_QR = 503;
+    private static final int REQUEST_APP_FONT = 504;
     private static final Executor SOLOIST_IMPORTS = Executors.newSingleThreadExecutor();
+    private static final Executor FONT_CHANGES = Executors.newSingleThreadExecutor();
+    private static final int[] MAIN_MENU_LABELS = {
+            R.string.fullscreen, R.string.visualizer_only, R.string.dock_background,
+            R.string.graphics_test, R.string.visualizer_settings, R.string.equalizer,
+            R.string.sleep_timer, R.string.scan_api_key, R.string.language, R.string.remote_volume,
+            R.string.app_font
+    };
     private static final String STATE_PAGE_SCROLL_Y = "page_scroll_y";
     private static final String STATE_DOCK_MODE = "dock_mode";
     private static final String STATE_VISUALIZER_ONLY = "dock_visualizer_only";
@@ -80,6 +88,9 @@ public class SoloistMainActivity extends Activity {
 
     private VisualizerQuality visualizerQuality = VisualizerQuality.STANDARD;
     private SettingsDialog graphicsDialog;
+    private Typeface appTypeface;
+    private boolean changingFont;
+    private boolean fontReloadRequested;
 
     private final Handler handler = new Handler();
     private final OkHttpClient webSocketClient = Build.VERSION.SDK_INT >= 9 ? new OkHttpClient() : null;
@@ -136,6 +147,8 @@ public class SoloistMainActivity extends Activity {
     private boolean energyBlissAvailable;
     private boolean rhythmWavesAvailable;
     private TextView dockFpsView;
+    private TextView remoteVolumeLink;
+    private TextView dockRemoteVolumeLink;
     private View dockFpsSource;
     private final Runnable dockFpsUpdate = this::updateDockFps;
     private int dockFpsLimit;
@@ -201,6 +214,7 @@ public class SoloistMainActivity extends Activity {
 
     private final BroadcastReceiver updates = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            if (intent.hasExtra(AppFont.EXTRA_CHANGED) && refreshAppFont()) return;
             String state = intent.getStringExtra(SpotifyConnectService.EXTRA_STATE);
             if (state != null) {
                 statusView.setText(state);
@@ -214,6 +228,9 @@ public class SoloistMainActivity extends Activity {
                     resetPlaybackProgress();
                     showQueue(null);
                 }
+            }
+            if (state != null || intent.hasExtra(SpotifyConnectService.EXTRA_REMOTE_VOLUME_CHANGED)) {
+                refreshRemoteVolumeLinks();
             }
             String snapshot = intent.getStringExtra(SpotifyConnectService.EXTRA_LOG);
             if (snapshot != null) displayLogs(snapshot);
@@ -230,6 +247,7 @@ public class SoloistMainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         languageResources = AppLanguage.resources(this);
+        appTypeface = AppFont.current(this);
         if (Build.VERSION.SDK_INT >= 21) {
             Api21Window.applySystemBarColors(getWindow(), COLOR_BG, 0xFF000000);
         }
@@ -281,6 +299,7 @@ public class SoloistMainActivity extends Activity {
     @SuppressWarnings("UnspecifiedRegisterReceiverFlag")
     @Override protected void onResume() {
         super.onResume();
+        if (refreshAppFont()) return;
         activityResumed = true;
         sonyVisualizerAvailable = SonyVisualizer.isSupported(this);
         applyDockBackground();
@@ -296,6 +315,7 @@ public class SoloistMainActivity extends Activity {
         displayLogs(SpotifyConnectService.readLogs(this));
         boolean wasRunning = receiverRunning;
         receiverRunning = SpotifyConnectService.hasRunningReceiver();
+        refreshRemoteVolumeLinks();
         updateDockKeepScreenOn();
         startButton.setEnabled(!receiverRunning);
         startButton.setText(receiverRunning ? tr(R.string.receiver_running) : tr(R.string.start_receiver));
@@ -459,6 +479,11 @@ public class SoloistMainActivity extends Activity {
 
         addQueueSection(trackCard);
 
+        remoteVolumeLink = createRemoteVolumeLink();
+        LinearLayout.LayoutParams remoteLinkParams = params(-2, -2);
+        remoteLinkParams.topMargin = dp(6);
+        page.addView(remoteVolumeLink, remoteLinkParams);
+
         LinearLayout setupCard = card();
         LinearLayout.LayoutParams setupParams = params(-1, -2);
         setupParams.topMargin = dp(16);
@@ -472,6 +497,7 @@ public class SoloistMainActivity extends Activity {
         deviceNameInput.setHintTextColor(0xFF888888);
         deviceNameInput.setHint(tr(R.string.device_name_hint));
         deviceNameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        AppFont.apply(deviceNameInput, appTypeface);
         deviceNameInput.setFilters(new InputFilter[] {new InputFilter.LengthFilter(40)});
         deviceNameInput.setText(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME, MODE_PRIVATE)
                 .getString(SpotifyConnectService.PREFERENCE_DEVICE_NAME, "Legacy Walkman"));
@@ -488,6 +514,7 @@ public class SoloistMainActivity extends Activity {
         apiKeyInput.setHintTextColor(0xFF888888);
         apiKeyInput.setHint(tr(R.string.api_key_hint));
         apiKeyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AppFont.apply(apiKeyInput, appTypeface);
         apiKeyInput.setSaveEnabled(false);
         if (Build.VERSION.SDK_INT >= 26) {
             apiKeyInput.setImeOptions(apiKeyInput.getImeOptions()
@@ -633,7 +660,7 @@ public class SoloistMainActivity extends Activity {
         logsScroll.setVisibility(View.GONE);
         logsScroll.setBackgroundDrawable(roundDrawable(COLOR_BG, dp(8)));
         logsView = text(tr(R.string.no_logs), 11, 0xFFD1D5DB, false);
-        logsView.setTypeface(Typeface.MONOSPACE);
+        logsView.setTypeface(appTypeface == null ? Typeface.MONOSPACE : appTypeface);
         // Keep selection disabled so background log refreshes do not steal focus on
         // old Android; the header's copy button copies the complete visible log.
         if (Build.VERSION.SDK_INT >= 11) logsView.setTextIsSelectable(false);
@@ -695,14 +722,11 @@ public class SoloistMainActivity extends Activity {
             return;
         }
         final int[] actions = Build.VERSION.SDK_INT >= 9
-                ? new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}
-                : new int[]{1, 2, 3, 5, 6, 7, 9};
-        final int[] labels = {R.string.fullscreen, R.string.visualizer_only, R.string.dock_background,
-                R.string.graphics_test, R.string.visualizer_settings, R.string.equalizer,
-                R.string.sleep_timer, R.string.scan_api_key, R.string.language};
-        String[] choices = new String[actions.length];
+                ? new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+                : new int[]{1, 2, 3, 5, 6, 7, 9, 11};
+        CharSequence[] choices = new CharSequence[actions.length];
         for (int index = 0; index < actions.length; index++) {
-            choices[index] = tr(labels[actions[index] - 1]);
+            choices[index] = AppFont.menuTitle(tr(MAIN_MENU_LABELS[actions[index] - 1]), appTypeface);
         }
         new android.app.AlertDialog.Builder(this)
                 .setItems(choices, (dialog, index) -> selectMainMenuAction(actions[index]))
@@ -712,15 +736,10 @@ public class SoloistMainActivity extends Activity {
     @android.annotation.TargetApi(11)
     private void showPopupMenu(View anchor) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, tr(R.string.fullscreen));
-        menu.getMenu().add(0, 2, 1, tr(R.string.visualizer_only));
-        menu.getMenu().add(0, 3, 2, tr(R.string.dock_background));
-        menu.getMenu().add(0, 4, 3, tr(R.string.graphics_test));
-        menu.getMenu().add(0, 5, 4, tr(R.string.visualizer_settings));
-        menu.getMenu().add(0, 6, 5, tr(R.string.equalizer));
-        menu.getMenu().add(0, 7, 6, tr(R.string.sleep_timer));
-        menu.getMenu().add(0, 8, 7, tr(R.string.scan_api_key));
-        menu.getMenu().add(0, 9, 8, tr(R.string.language));
+        for (int index = 0; index < MAIN_MENU_LABELS.length; index++) {
+            menu.getMenu().add(0, index + 1, index,
+                    AppFont.menuTitle(tr(MAIN_MENU_LABELS[index]), appTypeface));
+        }
         menu.setOnMenuItemClickListener(item -> selectMainMenuAction(item.getItemId()));
         menu.show();
     }
@@ -740,6 +759,8 @@ public class SoloistMainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 9) scanSoloistKey();
                 return true;
             case 9: showLanguageSettings(); return true;
+            case 10: showRemoteVolume(); return true;
+            case 11: showAppFontSettings(); return true;
             default: return false;
         }
     }
@@ -756,17 +777,234 @@ public class SoloistMainActivity extends Activity {
             picker.dismiss();
             if (choice != selected) {
                 AppLanguage.select(this, choice);
-                if (Build.VERSION.SDK_INT >= 11) {
-                    recreate();
-                } else {
-                    Intent restart = getIntent();
-                    finish();
-                    startActivity(restart);
-                }
+                reloadActivity();
             }
         });
         dialog.addCloseAction(tr(R.string.close));
         dialog.show();
+    }
+
+    private void reloadActivity() {
+        if (Build.VERSION.SDK_INT >= 11) {
+            recreate();
+        } else {
+            Intent restart = getIntent();
+            finish();
+            startActivity(restart);
+        }
+    }
+
+    private boolean refreshAppFont() {
+        if (appTypeface == AppFont.current(this)) return false;
+        if (!fontReloadRequested) {
+            fontReloadRequested = true;
+            reloadActivity();
+        }
+        return true;
+    }
+
+    private void showAppFontSettings() {
+        if (changingFont) return;
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.app_font));
+        boolean custom = appTypeface != null;
+        dialog.addLabel(tr(custom ? R.string.app_font_custom : R.string.app_font_system), 0);
+        dialog.addChoices(new String[]{tr(R.string.app_font_choose)}, -1, (picker, choice) -> {
+            picker.dismiss();
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("*/*");
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            try {
+                startActivityForResult(Intent.createChooser(intent, tr(R.string.app_font_choose)),
+                        REQUEST_APP_FONT);
+            } catch (android.content.ActivityNotFoundException error) {
+                showUiError(tr(R.string.file_picker_error, error.getMessage()));
+            }
+        });
+        if (custom) {
+            dialog.addAction(tr(R.string.app_font_reset), false, view -> {
+                dialog.dismiss();
+                changeAppFont(null);
+            });
+        }
+        dialog.addCloseAction(tr(R.string.close));
+        dialog.show();
+    }
+
+    private void changeAppFont(Uri uri) {
+        changingFont = true;
+        Context app = getApplicationContext();
+        FONT_CHANGES.execute(() -> {
+            try {
+                if (uri == null) AppFont.reset(app);
+                else AppFont.install(app, uri);
+            } catch (IOException | RuntimeException error) {
+                handler.post(() -> {
+                    changingFont = false;
+                    if (!destroyed) {
+                        showUiError(tr(uri == null ? R.string.app_font_reset_error
+                                : R.string.app_font_import_error));
+                    }
+                });
+                return;
+            }
+            handler.post(() -> changingFont = false);
+            app.sendBroadcast(new Intent(SpotifyConnectService.ACTION_UPDATE)
+                    .setPackage(app.getPackageName()).putExtra(AppFont.EXTRA_CHANGED, true));
+        });
+    }
+
+    private TextView createRemoteVolumeLink() {
+        TextView link = text("", 14, COLOR_GREEN, true);
+        link.setPaintFlags(link.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        link.setPadding(dp(10), dp(6), dp(10), dp(6));
+        link.setMinHeight(dp(48));
+        link.setGravity(Gravity.CENTER_VERTICAL);
+        link.setVisibility(View.GONE);
+        link.setFocusable(true);
+        link.setOnClickListener(view -> {
+            String url = SpotifyConnectService.remoteVolumeUrl();
+            if (url == null) {
+                refreshRemoteVolumeLinks();
+                return;
+            }
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (android.content.ActivityNotFoundException ignored) {
+                showRemoteVolume();
+            }
+        });
+        link.setOnLongClickListener(view -> {
+            showRemoteVolume();
+            return true;
+        });
+        return link;
+    }
+
+    private void refreshRemoteVolumeLinks() {
+        String url = SpotifyConnectService.remoteVolumeUrl();
+        String address = url == null ? null : "http://" + Uri.parse(url).getAuthority();
+        updateRemoteVolumeLink(remoteVolumeLink, address);
+        updateRemoteVolumeLink(dockRemoteVolumeLink, address);
+    }
+
+    private void updateRemoteVolumeLink(TextView link, String address) {
+        if (link == null) return;
+        link.setText(address);
+        link.setContentDescription(address == null ? null : tr(R.string.remote_volume) + " " + address);
+        link.setVisibility(address == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void showRemoteVolume() {
+        if (!SpotifyConnectService.hasRunningReceiver()) {
+            Toast.makeText(this, tr(R.string.remote_volume_requires_receiver), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String url = SpotifyConnectService.remoteVolumeUrl();
+        if (url == null) {
+            showRemoteVolumePort(false);
+            return;
+        }
+
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.remote_volume));
+        dialog.addLabel(tr(R.string.remote_volume_open), 0);
+        addRemoteVolumeQr(dialog, url);
+        dialog.addLabel(url, 8);
+        dialog.addChoices(new String[]{tr(R.string.remote_volume_change_port)}, -1, (picker, choice) -> {
+            picker.dismiss();
+            showRemoteVolumePort(true);
+        });
+        dialog.addAction(tr(R.string.copy), true, view -> {
+            if (Build.VERSION.SDK_INT >= 11) {
+                Api11Clipboard.copy(this, tr(R.string.remote_volume), url);
+            } else {
+                android.text.ClipboardManager clipboard =
+                        (android.text.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) clipboard.setText(url);
+            }
+        });
+        dialog.addAction(tr(R.string.remote_volume_disable), false, view -> {
+            SpotifyConnectService.disableRemoteVolume();
+            dialog.dismiss();
+        });
+        dialog.addCloseAction(tr(R.string.close));
+        dialog.show();
+    }
+
+    private void showRemoteVolumePort(boolean enabled) {
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.remote_volume));
+        if (!enabled) dialog.addLabel(tr(R.string.remote_volume_setup), 0);
+        dialog.addLabel(tr(R.string.remote_volume_port_hint), enabled ? 0 : 8);
+        EditText input = new EditText(dialog.getContext());
+        dialog.styleInput(input);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        input.setText(Integer.toString(SpotifyConnectService.remoteVolumePort(this)));
+        input.setSelectAllOnFocus(true);
+        dialog.addControl(input, 4);
+        dialog.addAction(tr(enabled ? R.string.set : R.string.remote_volume_enable), true, button -> {
+            int port;
+            try {
+                port = Integer.parseInt(input.getText().toString().trim());
+            } catch (NumberFormatException invalid) {
+                port = -1;
+            }
+            if (port < 0 || port > 65535) {
+                input.setError(tr(R.string.remote_volume_port_hint));
+                return;
+            }
+            button.setEnabled(false);
+            input.setEnabled(false);
+            int requestedPort = port;
+            new Thread(() -> {
+                String address = null;
+                int errorMessage = R.string.remote_volume_unavailable;
+                try {
+                    address = SpotifyConnectService.enableRemoteVolume(requestedPort);
+                } catch (java.net.BindException error) {
+                    errorMessage = R.string.remote_volume_port_unavailable;
+                } catch (java.io.IOException | RuntimeException ignored) {
+                    // The previous listener is kept if the new one cannot start.
+                }
+                boolean started = address != null;
+                int failure = errorMessage;
+                runOnUiThread(() -> {
+                    if (destroyed || isFinishing() || !dialog.isShowing()) return;
+                    if (!started) {
+                        input.setEnabled(true);
+                        input.setError(tr(failure));
+                        button.setEnabled(true);
+                        return;
+                    }
+                    dialog.dismiss();
+                    showRemoteVolume();
+                });
+            }, "StartRemoteVolume").start();
+        });
+        dialog.addCloseAction(tr(R.string.close));
+        dialog.show();
+    }
+
+    private void addRemoteVolumeQr(SettingsDialog dialog, String url) {
+        try {
+            int size = 256;
+            com.google.zxing.common.BitMatrix matrix = new com.google.zxing.qrcode.QRCodeWriter()
+                    .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, size, size);
+            int[] pixels = new int[size * size];
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    pixels[y * size + x] = matrix.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+                }
+            }
+            ImageView qr = new ImageView(dialog.getContext());
+            qr.setImageBitmap(Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888));
+            qr.setContentDescription(tr(R.string.remote_volume_qr));
+            qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            qr.setAdjustViewBounds(true);
+            qr.setMaxHeight(dp(192));
+            dialog.addControl(qr, 8);
+        } catch (com.google.zxing.WriterException | LinkageError ignored) {
+            // The URL remains available on devices that cannot generate a QR code.
+        }
     }
 
     private void showSleepTimer() {
@@ -1427,15 +1665,25 @@ public class SoloistMainActivity extends Activity {
         dockLayout.setPadding(padding, padding, padding, padding);
         if (Build.VERSION.SDK_INT >= 28) Api28DockInsets.install(dockLayout, padding);
         dockContainer.addView(dockLayout, new FrameLayout.LayoutParams(-1, -1));
-        FrameLayout fpsOverlay = new FrameLayout(this);
-        fpsOverlay.setPadding(dp(12), dp(12), dp(12), dp(12));
-        if (Build.VERSION.SDK_INT >= 28) Api28DockInsets.install(fpsOverlay, dp(12));
-        dockContainer.addView(fpsOverlay, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setPadding(dp(12), dp(12), dp(12), dp(12));
+        if (Build.VERSION.SDK_INT >= 28) Api28DockInsets.install(overlay, dp(12));
+        dockContainer.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout overlays = new LinearLayout(this);
+        overlays.setOrientation(LinearLayout.VERTICAL);
+        overlays.setGravity(Gravity.RIGHT);
+        overlay.addView(overlays, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
+        dockRemoteVolumeLink = createRemoteVolumeLink();
+        dockRemoteVolumeLink.setBackgroundDrawable(roundDrawable(0xCC000000, dp(6)));
+        LinearLayout.LayoutParams dockLinkParams = params(-2, -2);
+        dockLinkParams.bottomMargin = dp(4);
+        overlays.addView(dockRemoteVolumeLink, dockLinkParams);
         dockFpsView = text("— FPS", 12, 0xFFFFFFFF, true);
         dockFpsView.setPadding(dp(8), dp(4), dp(8), dp(4));
         dockFpsView.setBackgroundDrawable(roundDrawable(0xBB000000, dp(6)));
         dockFpsView.setVisibility(View.GONE);
-        fpsOverlay.addView(dockFpsView, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
+        overlays.addView(dockFpsView, params(-2, -2));
+        refreshRemoteVolumeLinks();
         dockArtwork = new ImageView(this);
         dockArtwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
         dockArtwork.setContentDescription(tr(R.string.artwork_description));
@@ -1753,6 +2001,12 @@ public class SoloistMainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_APP_FONT) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                changeAppFont(data.getData());
+            }
+            return;
+        }
         if (requestCode == REQUEST_SOLOIST_KEY_QR) {
             if (resultCode == RESULT_OK && data != null) {
                 String scannedKey = data.getStringExtra(SoloistKeyScannerActivity.EXTRA_KEY);
@@ -2445,7 +2699,7 @@ public class SoloistMainActivity extends Activity {
         button.setText(label);
         button.setTextColor(0xFF000000);
         button.setTextSize(13);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTypeface(appTypeface == null ? Typeface.DEFAULT : appTypeface, Typeface.BOLD);
         button.setBackgroundDrawable(buttonBackground(COLOR_GREEN, 0xFF63E78E, 0xFF39453C));
         return button;
     }
@@ -2455,6 +2709,7 @@ public class SoloistMainActivity extends Activity {
         button.setText(label);
         button.setTextColor(0xFFFFFFFF);
         button.setTextSize(12);
+        AppFont.apply(button, appTypeface);
         button.setBackgroundDrawable(buttonBackground(0xFF303030, 0xFF474747, 0xFF202020));
         return button;
     }
@@ -2532,7 +2787,8 @@ public class SoloistMainActivity extends Activity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        view.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        view.setTypeface(appTypeface == null ? Typeface.DEFAULT : appTypeface,
+                bold ? Typeface.BOLD : Typeface.NORMAL);
         return view;
     }
 

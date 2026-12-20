@@ -37,6 +37,7 @@ final class SettingsDialog extends Dialog {
     private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
     private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
 
+    private final LinearLayout panel;
     private final LinearLayout body;
     private final LinearLayout actions;
     private final ScrollView scroll;
@@ -57,7 +58,7 @@ final class SettingsDialog extends Dialog {
                 | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         setCanceledOnTouchOutside(true);
 
-        LinearLayout panel = new LinearLayout(getContext()) {
+        panel = new LinearLayout(getContext()) {
             @Override protected void onConfigurationChanged(Configuration configuration) {
                 super.onConfigurationChanged(configuration);
                 updateWindowWidth();
@@ -89,6 +90,7 @@ final class SettingsDialog extends Dialog {
 
     @Override protected void onStart() {
         super.onStart();
+        AppFont.apply(panel, AppFont.current(getContext()));
         updateWindowWidth();
     }
 

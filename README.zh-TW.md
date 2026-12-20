@@ -8,7 +8,7 @@
 
 這是一款非官方的實驗性應用程式，可將 ARM Android 裝置用作 Spotify Connect 接收器。它會執行 Spotify Soloist，再將 PulseAudio 的 PCM 輸出傳給 Android 的 `AudioTrack`。
 
-> **0.21 Beta.** Legacy32 和 Universal 在 ARMv7 裝置上的最低 SDK 均為 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上確認 Soloist 可以播放。Android 2.2 實機播放尚未驗證，請在 Android 2.2 上手動輸入 API 金鑰。
+> **0.22 Beta.** Legacy32 和 Universal 在 ARMv7 裝置上的最低 SDK 均為 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上確認 Soloist 可以播放。Android 2.2 實機播放尚未驗證，請在 Android 2.2 上手動輸入 API 金鑰。
 
 ## 下載
 
@@ -73,15 +73,17 @@
 
 ## 更新記錄
 
+- 0.22 Beta – 啟動接收器後選擇 **⋮ → 遠端音量 → 開啟**。在同一區域網路的另一支手機上掃描 QR 碼，或在瀏覽器開啟完整 HTTP 連結，即可在播放時調整接收器的媒體音量。此功能需要 Android 2.3（API 9）以上。 網址會顯示在播放區域下方和全螢幕畫面右上角。可在 **遠端音量 → 變更連接埠** 指定連接埠，輸入 `0` 則自動分配。
+- 選擇 **⋮ → 應用程式字型 → 選擇 TTF 檔案**，即可變更整個應用程式的字型。選擇 **使用系統字型** 可恢復預設字型。
+
+<details>
+<summary>查看舊版更新記錄</summary>
+
 - 0.21 Beta – 依 Android 版本調整專輯封面的 HTTPS 連線，並加入快取與重試。
 - 0.20 Beta – 修正 ARM32 Linux 2.6 上直接執行 Soloist 時的檔案資訊查詢。
 - 0.19 Beta – 在 Linux 2.6 的 ARM32 裝置上無法使用優先級繼承時，PulseAudio 會改用一般互斥鎖。
 - 0.18 Beta – 為舊版 Android 增加佈景主題、選單、設定儲存與播放通知的相容處理。
 - 0.17 Beta – 最佳化視覺效果的像素混合、音訊分析、水面繪製與影格排程。
-
-<details>
-<summary>查看舊版更新記錄</summary>
-
 - 0.16 Beta – 自動偵測裝置語言，並可在應用程式內切換六種語言。README 提供相同的六種語言。
 - 0.15 Beta – 內附 gzip 解碼器，可直接匯入 `.tar.gz.tar`。若下載中斷，會保留既有的執行檔。
 - 0.14 Beta – 新增應用程式內 Soloist 匯入與 ABI 檢查，改善 Android 4.x 連結建立、Android 10 以上的 PRoot 啟動和舊版圖示支援。

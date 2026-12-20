@@ -8,7 +8,7 @@
 
 ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーにする非公式の実験的アプリです。Spotify Soloist を実行し、PulseAudio の PCM 出力を Android の `AudioTrack` に送ります。
 
-> **0.21 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
+> **0.22 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
 
 ## ダウンロード
 
@@ -73,15 +73,17 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 
 ## 更新履歴
 
+- 0.22 Beta – レシーバーを起動して **⋮ → リモート音量 → オンにする** を選択します。同じローカルネットワークの別のスマートフォンで QR コードを読み取るか、ブラウザーで HTTP リンク全体を開くと、再生中のレシーバーのメディア音量を調整できます。Android 2.3（API 9）以降が必要です。 アドレスは再生欄の下と全画面表示の右上に表示されます。**リモート音量 → ポートを変更**で番号を指定できます。`0` は自動割り当てです。
+- **⋮ → アプリのフォント → TTF ファイルを選択**で、アプリ全体のフォントを変更できます。**システムフォントに戻す**で既定のフォントを使用できます。
+
+<details>
+<summary>以前のバージョンの変更を見る</summary>
+
 - 0.21 Beta – Android のバージョンに応じたアルバムアートの HTTPS 接続、キャッシュ、再試行を追加しました。
 - 0.20 Beta – Linux 2.6 の ARM32 端末で Soloist を直接実行するために、ファイル情報の取得を修正しました。
 - 0.19 Beta – Linux 2.6 の ARM32 端末で優先度継承が利用できない場合、PulseAudio は通常のミューテックスを使用します。
 - 0.18 Beta – 古い Android 向けにテーマ、メニュー、設定の保存、再生通知を調整しました。
 - 0.17 Beta – ビジュアライザーのピクセル合成、音声解析、水面描画、フレームのスケジューリングを最適化しました。
-
-<details>
-<summary>以前のバージョンの変更を見る</summary>
-
 - 0.16 Beta – 端末の言語検出と 6 言語のアプリ内切り替えを追加し、README を同じ 6 言語で提供。
 - 0.15 Beta – 同梱 gzip デコーダーを使用し、`.tar.gz.tar` を直接取り込み。途中で切れたファイルの場合は既存の実行ファイルを保持。
 - 0.14 Beta – アプリからの Soloist 取り込みと ABI 検証を追加し、Android 4.x のリンク処理、Android 10 以降の PRoot 起動、古い端末のアイコンを改善。

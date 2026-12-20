@@ -179,4 +179,22 @@
         <item quantity="one">%1$d track</item>
         <item quantity="other">%1$d tracks</item>
     </plurals>
+    <string name="remote_volume">Remote volume</string>
+    <string name="remote_volume_enable">Enable</string>
+    <string name="remote_volume_disable">Turn off</string>
+    <string name="remote_volume_requires_receiver">Start the receiver to enable remote volume.</string>
+    <string name="remote_volume_setup">On a trusted Wi-Fi or Ethernet network, you can use another phone\'s browser to adjust this device\'s media volume while music is playing.</string>
+    <string name="remote_volume_unavailable">Connect the receiver to a local network with a private IPv4 address and try again.</string>
+    <string name="remote_volume_open">On the same network, scan the QR code or open the full link in your browser. Anyone with this link can adjust the volume while the feature is on.</string>
+    <string name="remote_volume_qr">Remote volume link QR code</string>
+    <string name="remote_volume_change_port">Change port</string>
+    <string name="remote_volume_port_hint">Port (1–65535, or 0 for automatic)</string>
+    <string name="remote_volume_port_unavailable">Could not open this port. Choose another port or use 0 for automatic.</string>
+    <string name="app_font">App font</string>
+    <string name="app_font_system">System font is in use.</string>
+    <string name="app_font_custom">Custom font is in use.</string>
+    <string name="app_font_choose">Choose TTF file</string>
+    <string name="app_font_reset">Use system font</string>
+    <string name="app_font_import_error">Could not load the font. Choose a valid TTF file up to 32 MB.</string>
+    <string name="app_font_reset_error">Could not restore the system font.</string>
 </resources>

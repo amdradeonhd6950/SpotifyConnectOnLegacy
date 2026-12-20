@@ -8,7 +8,7 @@
 
 Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
 
-> **0.21 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
+> **0.22 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
 
 ## Descarga
 
@@ -73,15 +73,17 @@ Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.co
 
 ## Historial de cambios
 
+- 0.22 Beta – Inicia el receptor y elige **⋮ → Volumen remoto → Activar**. Desde otro teléfono de la misma red local, escanea el código QR o abre el enlace HTTP completo en el navegador para ajustar el volumen multimedia durante la reproducción. Requiere Android 2.3 (API 9) o posterior. La dirección aparece debajo de la sección de reproducción y en la esquina superior derecha a pantalla completa. En **Volumen remoto → Cambiar puerto**, usa `0` para la asignación automática.
+- Selecciona **⋮ → Fuente de la aplicación → Elegir archivo TTF** para usar una fuente personalizada en toda la aplicación. Selecciona **Usar fuente del sistema** para restaurar la predeterminada.
+
+<details>
+<summary>Ver cambios de versiones anteriores</summary>
+
 - 0.21 Beta – Conexiones HTTPS para las portadas según la versión de Android, caché y reintentos.
 - 0.20 Beta – Compatibilidad con las consultas de metadatos de archivos para ejecutar Soloist directamente en ARM32 con Linux 2.6.
 - 0.19 Beta – PulseAudio recurre a mutex normales en dispositivos ARM32 con Linux 2.6 si la herencia de prioridades no está disponible.
 - 0.18 Beta – Compatibilidad con Android antiguo en los temas, los menús, las preferencias y las notificaciones de reproducción.
 - 0.17 Beta – Se optimizaron la mezcla de píxeles, el análisis de audio, el renderizado del agua y la programación de fotogramas del visualizador.
-
-<details>
-<summary>Ver cambios de versiones anteriores</summary>
-
 - 0.16 Beta – Detección del idioma del dispositivo y selector de seis idiomas. Documentación disponible en los mismos seis idiomas.
 - 0.15 Beta – Decodificador gzip incluido e importación directa de `.tar.gz.tar`. Una descarga incompleta conserva el ejecutable anterior.
 - 0.14 Beta – Importación de Soloist desde la aplicación, verificación de ABI, mejoras de enlaces en Android 4.x, arranque con PRoot en Android 10 y posteriores, e iconos compatibles con dispositivos antiguos.
