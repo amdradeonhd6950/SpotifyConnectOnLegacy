@@ -8,7 +8,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.22 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
+> **0.23 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
 
 ## 다운로드
 
@@ -58,13 +58,17 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
 
+## 0.23 Beta 변경 사항
+
+- 다른 휴대폰의 브라우저에서 `http://IP:포트`만 입력하면 원격 음량 화면이 열립니다. 처음에는 **Connect**를 누르고, 수신기 앱에서 브라우저와 같은 코드인지 확인한 뒤 승인하세요. 원격 음량이 켜져 있는 동안 승인한 브라우저로 다시 접속할 수 있습니다.
+
+<details>
+<summary>이전 버전 변경 사항 보기</summary>
+
 ## 0.22 Beta 변경 사항
 
 - 리시버를 시작한 뒤 **⋮ → 원격 음량 → 켜기**를 선택하세요. 같은 내부망에 연결된 다른 휴대폰에서 QR 코드를 스캔하거나 전체 HTTP 주소를 브라우저에 열면, 음악 재생 중 기기의 미디어 음량을 조절할 수 있습니다. 원격 음량은 Android 2.3(API 9) 이상에서 사용할 수 있습니다. 주소는 일반 화면의 재생 영역 아래와 전체화면 오른쪽 위에 표시됩니다. **원격 음량 → 포트 변경**에서 포트 번호를 지정하거나 `0`으로 자동 할당할 수 있습니다.
 - **⋮ → 앱 글꼴 → TTF 파일 선택**에서 앱 전체에 적용할 글꼴을 고를 수 있습니다. **기본 글꼴 사용**으로 되돌릴 수 있습니다.
-
-<details>
-<summary>이전 버전 변경 사항 보기</summary>
 
 ## 0.21 Beta 변경 사항
 

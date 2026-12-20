@@ -8,7 +8,7 @@
 
 Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
 
-> **0.22 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
+> **0.23 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
 
 ## Descarga
 
@@ -73,11 +73,13 @@ Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.co
 
 ## Historial de cambios
 
-- 0.22 Beta – Inicia el receptor y elige **⋮ → Volumen remoto → Activar**. Desde otro teléfono de la misma red local, escanea el código QR o abre el enlace HTTP completo en el navegador para ajustar el volumen multimedia durante la reproducción. Requiere Android 2.3 (API 9) o posterior. La dirección aparece debajo de la sección de reproducción y en la esquina superior derecha a pantalla completa. En **Volumen remoto → Cambiar puerto**, usa `0` para la asignación automática.
-- Selecciona **⋮ → Fuente de la aplicación → Elegir archivo TTF** para usar una fuente personalizada en toda la aplicación. Selecciona **Usar fuente del sistema** para restaurar la predeterminada.
+- 0.23 Beta – Abre `http://IP:puerto` desde otro teléfono de la misma red. La primera vez, pulsa **Connect** y aprueba la solicitud en el receptor si los códigos coinciden. El navegador aprobado puede volver a conectarse mientras el volumen remoto siga activo.
 
 <details>
 <summary>Ver cambios de versiones anteriores</summary>
+
+- 0.22 Beta – Inicia el receptor y elige **⋮ → Volumen remoto → Activar**. Desde otro teléfono de la misma red local, escanea el código QR o abre el enlace HTTP completo en el navegador para ajustar el volumen multimedia durante la reproducción. Requiere Android 2.3 (API 9) o posterior. La dirección aparece debajo de la sección de reproducción y en la esquina superior derecha a pantalla completa. En **Volumen remoto → Cambiar puerto**, usa `0` para la asignación automática.
+- Selecciona **⋮ → Fuente de la aplicación → Elegir archivo TTF** para usar una fuente personalizada en toda la aplicación. Selecciona **Usar fuente del sistema** para restaurar la predeterminada.
 
 - 0.21 Beta – Conexiones HTTPS para las portadas según la versión de Android, caché y reintentos.
 - 0.20 Beta – Compatibilidad con las consultas de metadatos de archivos para ejecutar Soloist directamente en ARM32 con Linux 2.6.

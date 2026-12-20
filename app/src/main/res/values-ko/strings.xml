@@ -182,7 +182,10 @@
     <string name="remote_volume_requires_receiver">원격 음량을 사용하려면 리시버를 시작하세요.</string>
     <string name="remote_volume_setup">신뢰할 수 있는 Wi-Fi 또는 유선 네트워크에서, 음악을 재생하는 동안 다른 휴대폰 브라우저로 이 기기의 미디어 음량을 조절할 수 있습니다.</string>
     <string name="remote_volume_unavailable">리시버를 사설 IPv4 주소가 있는 내부망에 연결하고 다시 시도하세요.</string>
-    <string name="remote_volume_open">같은 네트워크에서 QR 코드를 스캔하거나 전체 주소를 브라우저에서 여세요. 기능이 켜져 있는 동안 링크를 가진 사람은 음량을 조절할 수 있습니다.</string>
+    <string name="remote_volume_open">같은 네트워크에서 QR 코드를 스캔하거나 IP와 포트를 브라우저에 입력하세요. 브라우저에서 Connect를 누른 뒤 이 앱에서 요청을 승인하세요.</string>
+    <string name="remote_volume_pair_request">브라우저에 표시된 코드가 %1$s이면 이 브라우저의 음량 조절을 승인하세요.</string>
+    <string name="remote_volume_pair_approve">승인</string>
+    <string name="remote_volume_pair_deny">거절</string>
     <string name="remote_volume_qr">원격 음량 링크 QR 코드</string>
     <string name="remote_volume_change_port">포트 변경</string>
     <string name="remote_volume_port_hint">포트 번호 (1~65535, 자동은 0)</string>

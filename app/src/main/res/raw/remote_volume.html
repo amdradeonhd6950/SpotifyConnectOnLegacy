@@ -13,6 +13,8 @@
         output { margin-top: .6rem; font-size: 2rem; font-variant-numeric: tabular-nums; }
         input { width: 100%; min-height: 44px; margin: .5rem 0; accent-color: #1ed760; }
         p { margin-bottom: 0; color: #c6c6c6; }
+        button { min-height: 44px; margin-top: 1rem; padding: .5rem 1rem; border: 0; border-radius: .5rem;
+            background: #1ed760; color: #102016; font: inherit; font-weight: bold; }
     </style>
     <script src="/volume.js" defer></script>
 </head>
@@ -23,6 +25,7 @@
         <output id="level" for="volume">—</output>
         <input id="volume" type="range" min="0" max="1" value="0" disabled>
         <p id="status" role="status">Connecting…</p>
+        <button id="connect" type="button" hidden>Connect</button>
         <noscript><p>Enable JavaScript in your browser to adjust the volume.</p></noscript>
     </main>
 </body>

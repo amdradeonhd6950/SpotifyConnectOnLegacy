@@ -183,7 +183,10 @@
     <string name="remote_volume_requires_receiver">Inicia el receptor para activar el volumen remoto.</string>
     <string name="remote_volume_setup">En una red Wi-Fi o Ethernet de confianza, puedes ajustar el volumen multimedia de este dispositivo desde el navegador de otro teléfono durante la reproducción.</string>
     <string name="remote_volume_unavailable">Conecta el receptor a una red local con una dirección IPv4 privada y vuelve a intentarlo.</string>
-    <string name="remote_volume_open">En la misma red, escanea el código QR o abre el enlace completo en el navegador. Cualquier persona con el enlace puede ajustar el volumen mientras la función está activa.</string>
+    <string name="remote_volume_open">En la misma red, escanea el código QR o escribe la IP y el puerto en el navegador. Pulsa Connect en el navegador y aprueba la solicitud aquí.</string>
+    <string name="remote_volume_pair_request">Aprueba el control de volumen si el navegador muestra este código: %1$s</string>
+    <string name="remote_volume_pair_approve">Aprobar</string>
+    <string name="remote_volume_pair_deny">Rechazar</string>
     <string name="remote_volume_qr">Código QR del enlace de volumen remoto</string>
     <string name="remote_volume_change_port">Cambiar puerto</string>
     <string name="remote_volume_port_hint">Puerto (1–65535, o 0 para asignarlo automáticamente)</string>

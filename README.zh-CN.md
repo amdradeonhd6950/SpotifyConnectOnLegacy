@@ -8,7 +8,7 @@
 
 这是一款非官方的实验性应用，可将 ARM Android 设备用作 Spotify Connect 接收器。应用运行 Spotify Soloist，并将 PulseAudio 的 PCM 输出传给 Android 的 `AudioTrack`。
 
-> **0.22 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
+> **0.23 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
 
 ## 下载
 
@@ -73,11 +73,13 @@
 
 ## 更新记录
 
-- 0.22 Beta – 启动接收器，然后选择 **⋮ → 远程音量 → 开启**。在同一局域网的另一部手机上扫描二维码，或在浏览器中打开完整的 HTTP 链接，即可在播放期间调节接收器的媒体音量。此功能需要 Android 2.3（API 9）或更高版本。 地址会显示在播放区域下方以及全屏界面的右上角。可以在 **远程音量 → 更改端口** 中指定端口，输入 `0` 则自动分配。
-- 选择 **⋮ → 应用字体 → 选择 TTF 文件**，即可更换整个应用的字体。选择 **使用系统字体** 可恢复默认字体。
+- 0.23 Beta – 在同一局域网的另一部手机上打开 `http://IP:端口`。首次连接时点击 **Connect**，确认浏览器与接收器显示的代码一致，然后在接收器上批准。远程音量开启期间，已批准的浏览器可以重新连接。
 
 <details>
 <summary>查看早期版本的更新记录</summary>
+
+- 0.22 Beta – 启动接收器，然后选择 **⋮ → 远程音量 → 开启**。在同一局域网的另一部手机上扫描二维码，或在浏览器中打开完整的 HTTP 链接，即可在播放期间调节接收器的媒体音量。此功能需要 Android 2.3（API 9）或更高版本。 地址会显示在播放区域下方以及全屏界面的右上角。可以在 **远程音量 → 更改端口** 中指定端口，输入 `0` 则自动分配。
+- 选择 **⋮ → 应用字体 → 选择 TTF 文件**，即可更换整个应用的字体。选择 **使用系统字体** 可恢复默认字体。
 
 - 0.21 Beta – 按 Android 版本调整专辑封面的 HTTPS 连接，并加入缓存和重试。
 - 0.20 Beta – 修复 ARM32 Linux 2.6 上直接运行 Soloist 时的文件信息查询。

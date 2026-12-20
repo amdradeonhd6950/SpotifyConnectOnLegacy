@@ -182,7 +182,10 @@
     <string name="remote_volume_requires_receiver">请先启动接收器，再开启远程音量。</string>
     <string name="remote_volume_setup">连接到可信的 Wi-Fi 或有线网络后，可以在播放音乐时用另一部手机的浏览器调整此设备的媒体音量。</string>
     <string name="remote_volume_unavailable">请将接收器连接到具有私有 IPv4 地址的局域网，然后重试。</string>
-    <string name="remote_volume_open">在同一网络上扫描二维码，或在浏览器中打开完整链接。此功能开启时，持有链接的人都可以调整音量。</string>
+    <string name="remote_volume_open">在同一网络中扫描二维码，或在浏览器中输入 IP 和端口。在浏览器中点击 Connect，然后在此处批准请求。</string>
+    <string name="remote_volume_pair_request">如果浏览器显示的代码为 %1$s，请批准音量控制。</string>
+    <string name="remote_volume_pair_approve">批准</string>
+    <string name="remote_volume_pair_deny">拒绝</string>
     <string name="remote_volume_qr">远程音量链接二维码</string>
     <string name="remote_volume_change_port">更改端口</string>
     <string name="remote_volume_port_hint">端口（1–65535，输入 0 自动分配）</string>

@@ -13,6 +13,8 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 final class RemoteVolumeServer {
@@ -24,24 +26,27 @@ final class RemoteVolumeServer {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final int REQUEST_TIMEOUT_MS = 2500;
     private static final int MAX_REQUEST_BYTES = 8192;
+    private static final int MAX_APPROVED_BROWSERS = 8;
     private final ServerSocket listener;
     private final String authority;
     private final String origin;
-    private final String token = UUID.randomUUID().toString().replace("-", "");
-    private final byte[] authorization = ("Bearer " + token).getBytes(UTF8);
+    private final List<byte[]> approvedBrowsers = new ArrayList<>();
     private final byte[] page;
     private final byte[] script;
     private final VolumeControl control;
+    private final Runnable pairingChanged;
     private Socket activeClient;
+    private Pairing pendingPairing;
 
     RemoteVolumeServer(InetAddress address, int port, byte[] page, byte[] script,
-                       VolumeControl control) throws IOException {
+                       VolumeControl control, Runnable pairingChanged) throws IOException {
         if (!(address instanceof Inet4Address) || !address.isSiteLocalAddress()) {
             throw new IOException("A private IPv4 address is required");
         }
         this.page = page;
         this.script = script;
         this.control = control;
+        this.pairingChanged = pairingChanged;
         listener = new ServerSocket();
         try {
             listener.bind(new InetSocketAddress(address, port), 8);
@@ -49,12 +54,52 @@ final class RemoteVolumeServer {
             close();
             throw error;
         }
-        authority = address.getHostAddress() + ":" + listener.getLocalPort();
-        origin = "http://" + authority;
+        String host = address.getHostAddress();
+        authority = host + ":" + listener.getLocalPort();
+        origin = "http://" + (listener.getLocalPort() == 80 ? host : authority);
     }
 
     String url() {
-        return origin + "/#" + token;
+        return "http://" + authority + "/";
+    }
+
+    static final class Pairing {
+        private final byte[] credential;
+        private final long deadline = System.nanoTime() + 60000000000L;
+        final String code = UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.US);
+
+        private Pairing(byte[] credential) {
+            this.credential = credential;
+        }
+
+        long remainingMillis() {
+            return Math.max(0L, (deadline - System.nanoTime()) / 1000000L);
+        }
+    }
+
+    synchronized Pairing pendingPairing() {
+        if (pendingPairing != null && (!isOpen() || pendingPairing.remainingMillis() == 0L)) {
+            pendingPairing = null;
+        }
+        return pendingPairing;
+    }
+
+    synchronized void resolvePairing(Pairing request, boolean approved) {
+        if (request == null || request != pendingPairing()) return;
+        if (approved) {
+            if (approvedBrowsers.size() == MAX_APPROVED_BROWSERS) approvedBrowsers.remove(0);
+            approvedBrowsers.add(request.credential);
+        }
+        pendingPairing = null;
+    }
+
+    private boolean isApproved(String authorization) {
+        if (authorization == null) return false;
+        byte[] credential = authorization.getBytes(UTF8);
+        for (byte[] approved : approvedBrowsers) {
+            if (MessageDigest.isEqual(approved, credential)) return true;
+        }
+        return false;
     }
 
     boolean matches(InetAddress address, int port) {
@@ -75,6 +120,8 @@ final class RemoteVolumeServer {
     synchronized void close() {
         try { listener.close(); } catch (IOException ignored) { }
         if (activeClient != null) closeClient(activeClient);
+        pendingPairing = null;
+        approvedBrowsers.clear();
     }
 
     private void serve() {
@@ -133,7 +180,8 @@ final class RemoteVolumeServer {
         }
 
         OutputStream out = client.getOutputStream();
-        if (!authority.equals(host) || (suppliedOrigin != null && !origin.equals(suppliedOrigin))) {
+        boolean validHost = authority.equals(host) || origin.substring("http://".length()).equals(host);
+        if (!validHost || (suppliedOrigin != null && !origin.equals(suppliedOrigin))) {
             send(out, "403 Forbidden", "", null);
             return;
         }
@@ -143,6 +191,8 @@ final class RemoteVolumeServer {
             send(out, "200 OK", "text/html; charset=utf-8", page);
         } else if (get && "/volume.js".equals(path)) {
             send(out, "200 OK", "text/javascript; charset=utf-8", script);
+        } else if ((get || "POST".equals(request[0])) && "/api/pair".equals(path)) {
+            sendPairing(out, suppliedAuth, !get);
         } else if (get && "/api/volume".equals(path)) {
             sendVolume(out, suppliedAuth, null);
         } else if ("POST".equals(request[0]) && path.startsWith("/api/volume/")) {
@@ -157,16 +207,49 @@ final class RemoteVolumeServer {
         }
     }
 
-    private void sendVolume(OutputStream out, String suppliedAuth, Integer level) throws IOException {
-        if (suppliedAuth == null || !MessageDigest.isEqual(authorization, suppliedAuth.getBytes(UTF8))) {
+    private void sendPairing(OutputStream out, String authorization, boolean start) throws IOException {
+        if (authorization == null || !authorization.matches("Bearer [0-9a-f]{32}")) {
             send(out, "403 Forbidden", "", null);
             return;
         }
+
+        String status;
+        String code = null;
+        boolean newRequest = false;
+        synchronized (this) {
+            if (!isOpen()) return;
+            Pairing waiting = pendingPairing();
+            if (isApproved(authorization)) {
+                status = "200 OK";
+            } else if (waiting != null
+                    && MessageDigest.isEqual(waiting.credential, authorization.getBytes(UTF8))) {
+                status = "202 Accepted";
+                code = waiting.code;
+            } else if (!start) {
+                status = "404 Not Found";
+            } else if (waiting != null) {
+                status = "409 Conflict";
+            } else {
+                pendingPairing = new Pairing(authorization.getBytes(UTF8));
+                status = "202 Accepted";
+                code = pendingPairing.code;
+                newRequest = true;
+            }
+        }
+        if (newRequest) pairingChanged.run();
+        if (code == null) send(out, status, "", null);
+        else send(out, status, "application/json; charset=utf-8",
+                ("{\"code\":\"" + code + "\"}").getBytes(UTF8));
+    }
+
+    private void sendVolume(OutputStream out, String suppliedAuth, Integer level) throws IOException {
         String state;
+        boolean approved;
         try {
             synchronized (this) {
                 if (!isOpen()) return;
-                state = control.volumeState(level);
+                approved = isApproved(suppliedAuth);
+                state = approved ? control.volumeState(level) : null;
             }
         } catch (IllegalArgumentException error) {
             send(out, "400 Bad Request", "", null);
@@ -175,7 +258,9 @@ final class RemoteVolumeServer {
             send(out, "503 Service Unavailable", "", null);
             return;
         }
-        if (state == null) {
+        if (!approved) {
+            send(out, "403 Forbidden", "", null);
+        } else if (state == null) {
             send(out, "409 Conflict", "", null);
         } else {
             send(out, "200 OK", "application/json; charset=utf-8", state.getBytes(UTF8));

@@ -2870,6 +2870,18 @@ public class SpotifyConnectService extends Service {
                 .getInt(PREFERENCE_REMOTE_VOLUME_PORT, 0);
     }
 
+    static RemoteVolumeServer.Pairing remoteVolumePairing() {
+        SpotifyConnectService service = instance;
+        RemoteVolumeServer server = service == null ? null : service.remoteVolume;
+        return server == null ? null : server.pendingPairing();
+    }
+
+    static void resolveRemoteVolumePairing(RemoteVolumeServer.Pairing request, boolean approved) {
+        SpotifyConnectService service = instance;
+        RemoteVolumeServer server = service == null ? null : service.remoteVolume;
+        if (server != null) server.resolvePairing(request, approved);
+    }
+
     static String enableRemoteVolume(int port) throws IOException {
         SpotifyConnectService service = instance;
         return service == null ? null : service.startRemoteVolume(port);
@@ -2895,7 +2907,8 @@ public class SpotifyConnectService extends Service {
         AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (audio == null) return null;
         RemoteVolumeServer next = new RemoteVolumeServer(address, port, readRaw(R.raw.remote_volume),
-                readRaw(R.raw.remote_volume_script), level -> remoteVolumeState(audio, level));
+                readRaw(R.raw.remote_volume_script), level -> remoteVolumeState(audio, level),
+                this::notifyRemoteVolumeChanged);
         try {
             next.start();
         } catch (RuntimeException error) {

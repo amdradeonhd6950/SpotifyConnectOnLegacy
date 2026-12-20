@@ -182,7 +182,10 @@
     <string name="remote_volume_requires_receiver">リモート音量を使うにはレシーバーを起動してください。</string>
     <string name="remote_volume_setup">信頼できる Wi-Fi または有線ネットワークで、音楽の再生中に別のスマートフォンのブラウザーからこの端末のメディア音量を調整できます。</string>
     <string name="remote_volume_unavailable">レシーバーをプライベート IPv4 アドレスのあるローカルネットワークに接続して、もう一度お試しください。</string>
-    <string name="remote_volume_open">同じネットワークで QR コードを読み取るか、リンク全体をブラウザーで開いてください。有効中はリンクを知っている人が音量を調整できます。</string>
+    <string name="remote_volume_open">同じネットワークで QR コードを読み取るか、ブラウザーに IP とポートを入力してください。ブラウザーで Connect を選び、ここでリクエストを承認します。</string>
+    <string name="remote_volume_pair_request">ブラウザーに %1$s が表示されている場合は、音量操作を承認してください。</string>
+    <string name="remote_volume_pair_approve">承認</string>
+    <string name="remote_volume_pair_deny">拒否</string>
     <string name="remote_volume_qr">リモート音量リンクの QR コード</string>
     <string name="remote_volume_change_port">ポートを変更</string>
     <string name="remote_volume_port_hint">ポート番号（1～65535、自動割り当ては 0）</string>

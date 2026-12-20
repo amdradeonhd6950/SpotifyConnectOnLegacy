@@ -61,8 +61,8 @@ android {
         applicationId = "com.example.spotifyconnectonlegacy"
         minSdk = 8
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.22 Beta"
+        versionCode = 23
+        versionName = "0.23 Beta"
     }
 
     if (useLocalSigning) {

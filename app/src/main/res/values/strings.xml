@@ -185,7 +185,10 @@
     <string name="remote_volume_requires_receiver">Start the receiver to enable remote volume.</string>
     <string name="remote_volume_setup">On a trusted Wi-Fi or Ethernet network, you can use another phone\'s browser to adjust this device\'s media volume while music is playing.</string>
     <string name="remote_volume_unavailable">Connect the receiver to a local network with a private IPv4 address and try again.</string>
-    <string name="remote_volume_open">On the same network, scan the QR code or open the full link in your browser. Anyone with this link can adjust the volume while the feature is on.</string>
+    <string name="remote_volume_open">On the same network, scan the QR code or enter the IP and port in your browser. Select Connect in the browser, then approve the request here.</string>
+    <string name="remote_volume_pair_request">Approve volume control if the browser shows this code: %1$s</string>
+    <string name="remote_volume_pair_approve">Approve</string>
+    <string name="remote_volume_pair_deny">Decline</string>
     <string name="remote_volume_qr">Remote volume link QR code</string>
     <string name="remote_volume_change_port">Change port</string>
     <string name="remote_volume_port_hint">Port (1–65535, or 0 for automatic)</string>

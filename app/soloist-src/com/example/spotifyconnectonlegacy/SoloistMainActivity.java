@@ -149,6 +149,9 @@ public class SoloistMainActivity extends Activity {
     private TextView dockFpsView;
     private TextView remoteVolumeLink;
     private TextView dockRemoteVolumeLink;
+    private SettingsDialog remotePairingDialog;
+    private RemoteVolumeServer.Pairing shownRemotePairing;
+    private final Runnable checkRemotePairing = this::refreshRemotePairing;
     private View dockFpsSource;
     private final Runnable dockFpsUpdate = this::updateDockFps;
     private int dockFpsLimit;
@@ -231,6 +234,7 @@ public class SoloistMainActivity extends Activity {
             }
             if (state != null || intent.hasExtra(SpotifyConnectService.EXTRA_REMOTE_VOLUME_CHANGED)) {
                 refreshRemoteVolumeLinks();
+                refreshRemotePairing();
             }
             String snapshot = intent.getStringExtra(SpotifyConnectService.EXTRA_LOG);
             if (snapshot != null) displayLogs(snapshot);
@@ -316,6 +320,7 @@ public class SoloistMainActivity extends Activity {
         boolean wasRunning = receiverRunning;
         receiverRunning = SpotifyConnectService.hasRunningReceiver();
         refreshRemoteVolumeLinks();
+        refreshRemotePairing();
         updateDockKeepScreenOn();
         startButton.setEnabled(!receiverRunning);
         startButton.setText(receiverRunning ? tr(R.string.receiver_running) : tr(R.string.start_receiver));
@@ -330,6 +335,7 @@ public class SoloistMainActivity extends Activity {
 
     @Override protected void onPause() {
         activityResumed = false;
+        dismissRemotePairing();
         if (graphicsDialog != null) graphicsDialog.dismiss();
         applyDockBackground();
         updateTitleMarquees();
@@ -892,6 +898,40 @@ public class SoloistMainActivity extends Activity {
         link.setText(address);
         link.setContentDescription(address == null ? null : tr(R.string.remote_volume) + " " + address);
         link.setVisibility(address == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void refreshRemotePairing() {
+        RemoteVolumeServer.Pairing request = activityResumed && !isFinishing()
+                ? SpotifyConnectService.remoteVolumePairing() : null;
+        if (request == shownRemotePairing) return;
+        dismissRemotePairing();
+        if (request == null) return;
+
+        shownRemotePairing = request;
+        SettingsDialog dialog = new SettingsDialog(this, tr(R.string.remote_volume));
+        remotePairingDialog = dialog;
+        dialog.addLabel(tr(R.string.remote_volume_pair_request, request.code), 0);
+        dialog.addAction(tr(R.string.remote_volume_pair_deny), false,
+                view -> resolveRemotePairing(request, false));
+        dialog.addAction(tr(R.string.remote_volume_pair_approve), true,
+                view -> resolveRemotePairing(request, true));
+        dialog.setOnCancelListener(ignored -> resolveRemotePairing(request, false));
+        dialog.show();
+        handler.postDelayed(checkRemotePairing, request.remainingMillis() + 1L);
+    }
+
+    private void resolveRemotePairing(RemoteVolumeServer.Pairing request, boolean approved) {
+        SpotifyConnectService.resolveRemoteVolumePairing(request, approved);
+        refreshRemotePairing();
+    }
+
+    private void dismissRemotePairing() {
+        handler.removeCallbacks(checkRemotePairing);
+        shownRemotePairing = null;
+        if (remotePairingDialog != null) {
+            remotePairingDialog.dismiss();
+            remotePairingDialog = null;
+        }
     }
 
     private void showRemoteVolume() {

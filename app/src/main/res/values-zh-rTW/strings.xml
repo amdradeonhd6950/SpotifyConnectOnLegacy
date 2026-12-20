@@ -182,7 +182,10 @@
     <string name="remote_volume_requires_receiver">請先啟動接收器，再開啟遠端音量。</string>
     <string name="remote_volume_setup">連上可信任的 Wi-Fi 或有線網路後，可在播放音樂時用另一支手機的瀏覽器調整這部裝置的媒體音量。</string>
     <string name="remote_volume_unavailable">請將接收器連上有私有 IPv4 位址的區域網路，然後再試一次。</string>
-    <string name="remote_volume_open">在同一網路上掃描 QR 碼，或在瀏覽器開啟完整連結。功能開啟時，持有連結的人都能調整音量。</string>
+    <string name="remote_volume_open">在同一網路中掃描 QR 碼，或在瀏覽器輸入 IP 和連接埠。在瀏覽器點選 Connect，再回到這裡核准要求。</string>
+    <string name="remote_volume_pair_request">如果瀏覽器顯示的代碼為 %1$s，請核准音量控制。</string>
+    <string name="remote_volume_pair_approve">核准</string>
+    <string name="remote_volume_pair_deny">拒絕</string>
     <string name="remote_volume_qr">遠端音量連結 QR 碼</string>
     <string name="remote_volume_change_port">變更連接埠</string>
     <string name="remote_volume_port_hint">連接埠（1–65535，輸入 0 自動分配）</string>
