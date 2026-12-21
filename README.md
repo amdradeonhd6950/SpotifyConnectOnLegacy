@@ -8,7 +8,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.23 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
+> **0.24 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
 
 ## 다운로드
 
@@ -58,12 +58,16 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
 
-## 0.23 Beta 변경 사항
+## 0.24 Beta 변경 사항
 
-- 다른 휴대폰의 브라우저에서 `http://IP:포트`만 입력하면 원격 음량 화면이 열립니다. 처음에는 **Connect**를 누르고, 수신기 앱에서 브라우저와 같은 코드인지 확인한 뒤 승인하세요. 원격 음량이 켜져 있는 동안 승인한 브라우저로 다시 접속할 수 있습니다.
+- 업데이트나 앱 프로세스 재시작 뒤 이전 Soloist가 데이터 폴더를 사용 중이면, 이전 프로세스를 종료하고 저장된 Spotify 세션으로 다시 시작합니다.
 
 <details>
 <summary>이전 버전 변경 사항 보기</summary>
+
+## 0.23 Beta 변경 사항
+
+- 다른 휴대폰의 브라우저에서 `http://IP:포트`만 입력하면 원격 음량 화면이 열립니다. 처음에는 **Connect**를 누르고, 수신기 앱에서 브라우저와 같은 코드인지 확인한 뒤 승인하세요. 원격 음량이 켜져 있는 동안 승인한 브라우저로 다시 접속할 수 있습니다.
 
 ## 0.22 Beta 변경 사항
 

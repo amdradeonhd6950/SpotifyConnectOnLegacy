@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.23 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
+> **0.24 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
 
 ## Download
 
@@ -58,12 +58,16 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
 
-## 0.23 Beta
+## 0.24 Beta
 
-- Open `http://IP:port` from another phone on the same network. Select **Connect** the first time, then approve the request on the receiver if the displayed codes match. An approved browser can reconnect while remote volume remains enabled.
+- When a previous Soloist process still holds the data directory after an update or app restart, the receiver stops that process and restarts with the saved Spotify session.
 
 <details>
 <summary>Show changes in earlier versions</summary>
+
+## 0.23 Beta
+
+- Open `http://IP:port` from another phone on the same network. Select **Connect** the first time, then approve the request on the receiver if the displayed codes match. An approved browser can reconnect while remote volume remains enabled.
 
 ## 0.22 Beta
 

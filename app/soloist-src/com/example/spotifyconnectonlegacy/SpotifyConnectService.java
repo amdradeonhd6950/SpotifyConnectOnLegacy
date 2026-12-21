@@ -696,8 +696,6 @@ public class SpotifyConnectService extends Service {
         if (!dataDir.isDirectory() && !dataDir.mkdirs()) {
             throw new IOException("Soloist 데이터 폴더를 만들 수 없습니다.");
         }
-        clearSoloistEndpointFiles(dataDir);
-
         String apiKey = soloistApiKey == null ? "" : soloistApiKey.trim();
         if (apiKey.length() == 0) throw new IOException("Spotify Soloist API 키를 입력하세요.");
 
@@ -714,6 +712,7 @@ public class SpotifyConnectService extends Service {
         if (!LegacyFiles.canExecute(binary) && !LegacyFiles.setExecutable(binary, false)) {
             throw new IOException("Soloist 실행 파일 권한을 설정할 수 없습니다.");
         }
+        prepareSoloistDataDirectory(dataDir);
         boolean walkmanArm32Profile = useWalkmanArm32Profile(arm64);
         boolean legacyArm64Profile = arm64 && android.os.Build.VERSION.SDK_INT <= 28;
         boolean reducedLoadProfile = useReducedLoadProfile();
@@ -877,7 +876,7 @@ public class SpotifyConnectService extends Service {
                 return;
             }
             playbackNotification.stop();
-            clearSoloistEndpointFiles(dataDir);
+            prepareSoloistDataDirectory(dataDir);
             if (fallback) {
                 appendLog("ARM64 직접 실행 런타임이 종료되어 Soloist만 PRoot로 다시 시작합니다.");
                 directSoloist = false;
@@ -966,12 +965,11 @@ public class SpotifyConnectService extends Service {
             builder.environment().put("SSL_CERT_FILE", "/etc/ssl/cert.pem");
             builder.environment().put("SSL_CERT_DIR", "/etc/ssl/certs");
         }
-        if (!running || sleepStopping) throw new InterruptedException();
-        final Process current = builder.start();
-        process = current;
-        if (!running) {
-            current.destroy();
-            throw new InterruptedException();
+        final Process current;
+        synchronized (this) {
+            if (!running || sleepStopping) throw new InterruptedException();
+            current = builder.start();
+            process = current;
         }
         restoringSoloistSession = expectSession;
         playbackNotification.start(dataDir);
@@ -1041,7 +1039,12 @@ public class SpotifyConnectService extends Service {
         return network;
     }
 
-    private void clearSoloistEndpointFiles(File dataDir) throws IOException {
+    private void prepareSoloistDataDirectory(File dataDir) throws IOException, InterruptedException {
+        if (!running || sleepStopping) throw new InterruptedException();
+        int retired = SoloistProcessCleanup.stopPreviousReceivers(getFilesDir());
+        if (!running || sleepStopping) throw new InterruptedException();
+        if (retired > 0) appendLog("남아 있던 Soloist 프로세스 " + retired + "개를 종료했습니다.");
+        // The Soloist lock and the stored Spotify session belong to the existing directory.
         for (String staleName : new String[] {"ws.addr", "ws.port", "soloist.pid"}) {
             File staleFile = new File(dataDir, staleName);
             if (staleFile.exists() && !staleFile.delete()) {
