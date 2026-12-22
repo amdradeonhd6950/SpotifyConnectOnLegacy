@@ -198,4 +198,5 @@
     <string name="app_font_reset">Usar fuente del sistema</string>
     <string name="app_font_import_error">No se pudo cargar la fuente. Elige un archivo TTF válido de hasta 32 MB.</string>
     <string name="app_font_reset_error">No se pudo restaurar la fuente del sistema.</string>
+    <string name="dock_show_remote_volume_address">Mostrar dirección del volumen remoto</string>
 </resources>

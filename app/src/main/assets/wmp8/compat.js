@@ -45,6 +45,37 @@
     if (!Number.MAX_SAFE_INTEGER) Number.MAX_SAFE_INTEGER = 9007199254740991;
     if (!Number.EPSILON) Number.EPSILON = 2.220446049250313e-16;
 
+    // JSBI subclasses Array and sets its prototype when native BigInt is absent.
+    if (!Object.setPrototypeOf) Object.setPrototypeOf = function (object, prototype) {
+        object.__proto__ = prototype;
+        return object;
+    };
+    if (!Object.is) Object.is = function (a, b) {
+        return a === b ? a !== 0 || 1 / a === 1 / b : a !== a && b !== b;
+    };
+
+    // engine.js creates the lookup tables and WebAssembly caches at startup,
+    // even when Bars will use the JavaScript renderer. Only these methods are used.
+    var nextTable = 0;
+    function RendererTable() {
+        this.slot = "__wmp8Table" + nextTable++;
+        this.values = Object.create(null);
+    }
+    RendererTable.prototype.get = function (key) {
+        return key === Object(key) ? key[this.slot] : this.values[key];
+    };
+    RendererTable.prototype.has = function (key) {
+        return key === Object(key) ? this.slot in key : key in this.values;
+    };
+    RendererTable.prototype.set = function (key, value) {
+        // Keep cache entries on their own buffers so discarded surfaces can be collected.
+        if (key === Object(key)) Object.defineProperty(key, this.slot, { value: value, configurable: true });
+        else this.values[key] = value;
+        return this;
+    };
+    if (!root.Map) root.Map = RendererTable;
+    if (!root.WeakMap) root.WeakMap = RendererTable;
+
     if (!Object.assign) Object.assign = function (target) {
         for (var i = 1; i < arguments.length; i++) {
             var source = arguments[i];
@@ -111,7 +142,7 @@
             this.bytes = length === undefined ? new Uint8Array(buffer, offset || 0)
                 : new Uint8Array(buffer, offset || 0, length);
         };
-        function addAccessors(name, Type) {
+        var addAccessors = function (name, Type) {
             var data = new Type(scratch, 0, 1);
             var width = Type.BYTES_PER_ELEMENT;
             root.DataView.prototype["get" + name] = function (offset, littleEndian) {
@@ -128,7 +159,7 @@
                     this.bytes[offset + (forward ? i : width - 1 - i)] = octets[i];
                 }
             };
-        }
+        };
         var names = ["Uint8", "Int8", "Uint16", "Int16", "Uint32", "Int32", "Float32", "Float64"];
         for (var n = 0; n < names.length; n++) addAccessors(names[n], arrays[n]);
     }

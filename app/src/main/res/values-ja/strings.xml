@@ -197,4 +197,5 @@
     <string name="app_font_reset">システムフォントに戻す</string>
     <string name="app_font_import_error">フォントを読み込めませんでした。32 MB 以下の有効な TTF ファイルを選択してください。</string>
     <string name="app_font_reset_error">システムフォントに戻せませんでした。</string>
+    <string name="dock_show_remote_volume_address">リモート音量のアドレスを表示</string>
 </resources>

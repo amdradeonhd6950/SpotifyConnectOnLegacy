@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.24 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
+> **0.26 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
 
 ## Download
 
@@ -58,12 +58,22 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
 
-## 0.24 Beta
+## 0.26 Beta
 
-- When a previous Soloist process still holds the data directory after an update or app restart, the receiver stops that process and restarts with the saved Spotify session.
+- Rhythm and Waves now groups album art, track details, and playback controls in a blue panel at the bottom of the dock. Bars and Waves uses its original layout again.
+- Fixed a startup failure in Bars and Waves on older WebViews, including Android 4.3.
 
 <details>
 <summary>Show changes in earlier versions</summary>
+
+## 0.25 Beta
+
+- The Bars and Waves dock places compact album art, track details, and playback controls at the bottom to leave more room for the visualizer. On wide landscape screens the controls sit beside the track details, and on narrower screens they sit below.
+- Use **Show remote volume address** in the dock options to show or hide the address at the top right of the dock.
+
+## 0.24 Beta
+
+- When a previous Soloist process still holds the data directory after an update or app restart, the receiver stops that process and restarts with the saved Spotify session.
 
 ## 0.23 Beta
 

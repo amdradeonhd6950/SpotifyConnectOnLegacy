@@ -197,4 +197,5 @@
     <string name="app_font_reset">使用系統字型</string>
     <string name="app_font_import_error">無法載入字型。請選擇 32 MB 以下的有效 TTF 檔案。</string>
     <string name="app_font_reset_error">無法恢復系統字型。</string>
+    <string name="dock_show_remote_volume_address">顯示遠端音量網址</string>
 </resources>

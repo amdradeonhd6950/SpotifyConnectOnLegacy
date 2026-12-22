@@ -200,4 +200,5 @@
     <string name="app_font_reset">Use system font</string>
     <string name="app_font_import_error">Could not load the font. Choose a valid TTF file up to 32 MB.</string>
     <string name="app_font_reset_error">Could not restore the system font.</string>
+    <string name="dock_show_remote_volume_address">Show remote volume address</string>
 </resources>

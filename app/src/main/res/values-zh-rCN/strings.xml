@@ -197,4 +197,5 @@
     <string name="app_font_reset">使用系统字体</string>
     <string name="app_font_import_error">无法加载字体。请选择不超过 32 MB 的有效 TTF 文件。</string>
     <string name="app_font_reset_error">无法恢复系统字体。</string>
+    <string name="dock_show_remote_volume_address">显示远程音量地址</string>
 </resources>

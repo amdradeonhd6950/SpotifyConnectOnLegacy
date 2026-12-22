@@ -85,6 +85,7 @@ public class SoloistMainActivity extends Activity {
     private static final String DOCK_RENDER_FPS_KEY = "dock_render_fps";
     private static final String DOCK_FPS_LIMIT_KEY = "dock_fps_limit";
     private static final String DOCK_FPS_OVERLAY_KEY = "dock_fps_overlay";
+    private static final String DOCK_REMOTE_VOLUME_ADDRESS_KEY = "dock_remote_volume_address";
 
     private VisualizerQuality visualizerQuality = VisualizerQuality.STANDARD;
     private SettingsDialog graphicsDialog;
@@ -138,7 +139,11 @@ public class SoloistMainActivity extends Activity {
     private FrameLayout dockContainer;
     private LinearLayout dockLayout;
     private LinearLayout dockControls;
+    private LinearLayout dockMetadata;
+    private LinearLayout dockTransport;
+    private LinearLayout dockRhythmHeader;
     private ScrollView dockControlScroll;
+    private boolean dockUsesRhythmLayout;
     private DockVisualizer dockVisualizer;
     private Wmp8Visualizer dockWmp8Visualizer;
     private RhythmWavesVisualizer dockRhythmWaves;
@@ -156,6 +161,7 @@ public class SoloistMainActivity extends Activity {
     private final Runnable dockFpsUpdate = this::updateDockFps;
     private int dockFpsLimit;
     private boolean showDockFps;
+    private boolean showDockRemoteVolumeAddress;
     private long lastFpsCount;
     private long lastFpsTime;
     private boolean dockRefreshRequested;
@@ -183,7 +189,9 @@ public class SoloistMainActivity extends Activity {
     private WaveProgressBar dockProgress;
     private TextView dockElapsedTime;
     private TextView dockDurationTime;
+    private android.widget.ImageButton dockPrevious;
     private android.widget.ImageButton dockPlayPause;
+    private android.widget.ImageButton dockNext;
     private boolean dockMode;
     private boolean dockVisualizerOnly;
     private long lastDockBack = -1L;
@@ -276,6 +284,7 @@ public class SoloistMainActivity extends Activity {
                 preferences.getInt(DOCK_RENDER_FPS_KEY, VisualizerQuality.STANDARD.fps));
         dockFpsLimit = VisualizerQuality.normalizeFrameLimit(preferences.getInt(DOCK_FPS_LIMIT_KEY, 0));
         showDockFps = preferences.getBoolean(DOCK_FPS_OVERLAY_KEY, false);
+        showDockRemoteVolumeAddress = preferences.getBoolean(DOCK_REMOTE_VOLUME_ADDRESS_KEY, true);
         buildScreen();
         DraftInputs draft = (DraftInputs) getLastNonConfigurationInstance();
         if (draft != null) {
@@ -890,7 +899,7 @@ public class SoloistMainActivity extends Activity {
         String url = SpotifyConnectService.remoteVolumeUrl();
         String address = url == null ? null : "http://" + Uri.parse(url).getAuthority();
         updateRemoteVolumeLink(remoteVolumeLink, address);
-        updateRemoteVolumeLink(dockRemoteVolumeLink, address);
+        updateRemoteVolumeLink(dockRemoteVolumeLink, showDockRemoteVolumeAddress ? address : null);
     }
 
     private void updateRemoteVolumeLink(TextView link, String address) {
@@ -1455,6 +1464,11 @@ public class SoloistMainActivity extends Activity {
     private void applyDockBackground() {
         if (dockVisualizer == null) return;
         int background = currentDockBackground();
+        Wmp8Preset effect = dockWmp8Effect(background);
+        boolean rhythmPlayback = !dockVisualizerOnly && effect == Wmp8Preset.RHYTHM_WAVES;
+        if (dockMode && rhythmPlayback != dockUsesRhythmLayout) {
+            arrangeDock(getResources().getConfiguration().orientation);
+        }
         boolean visualizer = background == DOCK_AFTERIMAGE || background == DOCK_ALCHEMY;
         boolean cover = usesAlbumBackdrop(background);
         int transparency = dockVisualizerOnly ? 0 : dockTransparency;
@@ -1472,8 +1486,13 @@ public class SoloistMainActivity extends Activity {
         dockBackgroundDimmer.setVisibility(transparency == 0 ? View.GONE : View.VISIBLE);
         if (!dockVisualizerOnly) {
             int panelAlpha = Math.round((100 - getDockPanelTransparency()) * 255 / 100f);
-            dockControls.setBackgroundDrawable(panelAlpha == 0 ? null
-                    : roundDrawable((panelAlpha << 24) | 0x00171820, dp(12)));
+            GradientDrawable panel = null;
+            if (panelAlpha > 0) {
+                int color = rhythmPlayback ? 0x000A2038 : 0x00171820;
+                panel = roundDrawable((panelAlpha << 24) | color, dp(rhythmPlayback ? 18 : 12));
+                if (rhythmPlayback) panel.setStroke(dp(1), ((panelAlpha / 2) << 24) | 0x007CCBFF);
+            }
+            dockControls.setBackgroundDrawable(panel);
         }
         dockCoverBackdrop.setVisibility(cover ? View.VISIBLE : View.GONE);
         dockCoverBackdrop.show(cover ? currentArtwork : null, background == DOCK_ALBUM_BLUR);
@@ -1482,7 +1501,6 @@ public class SoloistMainActivity extends Activity {
         dockContainer.setLongClickable(dockVisualizerOnly);
         dockContainer.setContentDescription(dockVisualizerOnly ? tr(R.string.visualizer_description) : null);
         boolean showBackdrop = dockMode && activityResumed && transparency < 100;
-        Wmp8Preset effect = dockWmp8Effect(background);
         boolean rendering = showBackdrop && (visualizer || effect != null);
 
         dockVisualizer.setVisibility(visualizer ? View.VISIBLE : View.GONE);
@@ -1634,6 +1652,15 @@ public class SoloistMainActivity extends Activity {
                 renderPlaybackProgress();
             }
         });
+        if (Build.VERSION.SDK_INT >= 9) {
+            options.addToggle(tr(R.string.dock_show_remote_volume_address), showDockRemoteVolumeAddress, 8)
+                    .setOnCheckedChangeListener((button, checked) -> {
+                        showDockRemoteVolumeAddress = checked;
+                        LegacyPreferences.apply(getSharedPreferences(SpotifyConnectService.PREFERENCES_NAME,
+                                MODE_PRIVATE).edit().putBoolean(DOCK_REMOTE_VOLUME_ADDRESS_KEY, checked));
+                        refreshRemoteVolumeLinks();
+                    });
+        }
         options.addCloseAction(tr(R.string.close));
         options.show();
     }
@@ -1737,8 +1764,10 @@ public class SoloistMainActivity extends Activity {
         dockControls = new LinearLayout(this);
         dockControlScroll.addView(dockControls, new FrameLayout.LayoutParams(-1, -2));
         dockControls.setOrientation(LinearLayout.VERTICAL);
-        dockControls.setGravity(Gravity.CENTER);
-        dockControls.setPadding(dp(10), dp(8), dp(10), dp(8));
+        dockMetadata = new LinearLayout(this);
+        dockMetadata.setOrientation(LinearLayout.VERTICAL);
+        dockRhythmHeader = new LinearLayout(this);
+        dockRhythmHeader.setGravity(Gravity.CENTER_VERTICAL);
         dockTitle = addDockMetadataLine(20, 0xFFFFFFFF, true);
         configureTitleMarquee(dockTitle);
         dockArtist = addDockMetadataLine(14, 0xFFD5D5D5, false);
@@ -1747,31 +1776,28 @@ public class SoloistMainActivity extends Activity {
         dockProgress.setMax(1000);
         LinearLayout.LayoutParams progressRow = params(-1, dp(14));
         progressRow.topMargin = dp(9);
-        dockControls.addView(dockProgress, progressRow);
+        dockMetadata.addView(dockProgress, progressRow);
         LinearLayout times = new LinearLayout(this);
         dockElapsedTime = text("0:00", 12, 0xFFDDDDDD, false);
         dockDurationTime = text("--:--", 12, 0xFFDDDDDD, false);
         dockDurationTime.setGravity(Gravity.RIGHT);
         times.addView(dockElapsedTime, new LinearLayout.LayoutParams(0, -2, 1f));
         times.addView(dockDurationTime, new LinearLayout.LayoutParams(0, -2, 1f));
-        dockControls.addView(times, params(-1, -2));
+        dockMetadata.addView(times, params(-1, -2));
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams buttonRow = params(-1, dp(68));
-        buttonRow.topMargin = dp(8);
-        dockControls.addView(buttons, buttonRow);
-        android.widget.ImageButton previous = transportButton(tr(R.string.previous_track),
+        dockTransport = new LinearLayout(this);
+        dockTransport.setGravity(Gravity.CENTER);
+        dockPrevious = transportButton(tr(R.string.previous_track),
                 PlaybackIcons.load(this, R.drawable.transport_previous, 27));
         dockPlayPause = transportButton(tr(R.string.play), playIcon);
-        android.widget.ImageButton next = transportButton(tr(R.string.next_track),
+        dockNext = transportButton(tr(R.string.next_track),
                 PlaybackIcons.load(this, R.drawable.transport_next, 27));
-        buttons.addView(previous, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        buttons.addView(dockPlayPause, params(dp(68), dp(68)));
-        buttons.addView(next, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        previous.setOnClickListener(view -> sendCommand("skip_prev"));
+        dockTransport.addView(dockPrevious);
+        dockTransport.addView(dockPlayPause);
+        dockTransport.addView(dockNext);
+        dockPrevious.setOnClickListener(view -> sendCommand("skip_prev"));
         dockPlayPause.setOnClickListener(view -> sendCommand(trackPlaying ? "pause" : "play"));
-        next.setOnClickListener(view -> sendCommand("skip_next"));
+        dockNext.setOnClickListener(view -> sendCommand("skip_next"));
         addDockNextTrackCard();
     }
 
@@ -1780,7 +1806,7 @@ public class SoloistMainActivity extends Activity {
         line.setGravity(Gravity.CENTER);
         line.setMaxLines(1);
         line.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        dockControls.addView(line, params(-1, -2));
+        dockMetadata.addView(line, params(-1, -2));
         return line;
     }
 
@@ -1814,10 +1840,6 @@ public class SoloistMainActivity extends Activity {
         dockNextCard.setPadding(dp(10), dp(8), dp(10), dp(8));
         dockNextCard.setBackgroundDrawable(roundDrawable(COLOR_CARD, dp(10)));
         dockNextCard.setVisibility(View.GONE);
-        LinearLayout.LayoutParams cardParams = params(-1, -2);
-        cardParams.topMargin = dp(8);
-        dockControls.addView(dockNextCard, cardParams);
-
         dockNextArtwork = new ImageView(this);
         dockNextArtwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
         dockNextArtwork.setContentDescription(tr(R.string.next_artwork));
@@ -1859,19 +1881,95 @@ public class SoloistMainActivity extends Activity {
 
     private void arrangeDock(int orientation) {
         dockLayout.removeAllViews();
+        dockControls.removeAllViews();
+        dockRhythmHeader.removeAllViews();
         boolean landscape = orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        dockLayout.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        if (landscape) {
-            dockLayout.addView(dockArtwork, new LinearLayout.LayoutParams(0, -1, 1f));
-            LinearLayout.LayoutParams controls = new LinearLayout.LayoutParams(0, -1, 0.9f);
-            controls.leftMargin = dp(16);
-            dockLayout.addView(dockControlScroll, controls);
+        boolean rhythm = !dockVisualizerOnly && dockWmp8Effect(dockBackground) == Wmp8Preset.RHYTHM_WAVES;
+        dockUsesRhythmLayout = rhythm;
+        styleDockPlayback(rhythm, landscape);
+
+        if (rhythm) {
+            arrangeRhythmDock(landscape);
         } else {
-            dockLayout.addView(dockArtwork, new LinearLayout.LayoutParams(-1, 0, 1f));
-            LinearLayout.LayoutParams controls = params(-1, -2);
-            controls.topMargin = dp(14);
-            dockLayout.addView(dockControlScroll, controls);
+            dockControls.addView(dockMetadata, params(-1, -2));
+            LinearLayout.LayoutParams transport = params(-1, dp(68));
+            transport.topMargin = dp(8);
+            dockControls.addView(dockTransport, transport);
+
+            dockLayout.setGravity(Gravity.CENTER);
+            dockLayout.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            if (landscape) {
+                dockLayout.addView(dockArtwork, new LinearLayout.LayoutParams(0, -1, 1f));
+                LinearLayout.LayoutParams controls = new LinearLayout.LayoutParams(0, -1, 0.9f);
+                controls.leftMargin = dp(16);
+                dockLayout.addView(dockControlScroll, controls);
+            } else {
+                dockLayout.addView(dockArtwork, new LinearLayout.LayoutParams(-1, 0, 1f));
+                LinearLayout.LayoutParams controls = params(-1, -2);
+                controls.topMargin = dp(14);
+                dockLayout.addView(dockControlScroll, controls);
+            }
         }
+
+        LinearLayout.LayoutParams upNext = params(-1, -2);
+        upNext.topMargin = dp(rhythm ? 6 : 8);
+        dockControls.addView(dockNextCard, upNext);
+    }
+
+    private void arrangeRhythmDock(boolean landscape) {
+        int width = getResources().getDisplayMetrics().widthPixels;
+        boolean inlineTransport = landscape && width >= dp(480);
+        int coverSize = dp(inlineTransport && width >= dp(560) ? 84 : 68);
+        LinearLayout.LayoutParams cover = params(coverSize, coverSize);
+        cover.rightMargin = dp(12);
+        dockRhythmHeader.addView(dockArtwork, cover);
+        dockRhythmHeader.addView(dockMetadata, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        if (inlineTransport) {
+            LinearLayout.LayoutParams transport = params(-2, dp(56));
+            transport.leftMargin = dp(12);
+            dockRhythmHeader.addView(dockTransport, transport);
+        }
+        dockControls.addView(dockRhythmHeader, params(-1, -2));
+        if (!inlineTransport) {
+            LinearLayout.LayoutParams transport = params(-1, dp(56));
+            transport.topMargin = dp(4);
+            dockControls.addView(dockTransport, transport);
+        }
+
+        dockLayout.setOrientation(LinearLayout.VERTICAL);
+        dockLayout.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dockLayout.addView(dockControlScroll, params(-1, -2));
+    }
+
+    private void styleDockPlayback(boolean rhythm, boolean landscape) {
+        dockControlScroll.setFillViewport(!rhythm);
+        dockControls.setGravity(rhythm ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER);
+        dockControls.setPadding(dp(rhythm ? 12 : 10), dp(rhythm ? 10 : 8),
+                dp(rhythm ? 12 : 10), dp(8));
+        dockArtwork.setScaleType(rhythm ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        dockTitle.setTextSize(rhythm ? (landscape ? 23 : 21) : 20);
+        int metadataGravity = rhythm ? Gravity.LEFT | Gravity.CENTER_VERTICAL : Gravity.CENTER;
+        dockTitle.setGravity(metadataGravity);
+        dockArtist.setGravity(metadataGravity);
+        dockAlbum.setGravity(metadataGravity);
+
+        int skipSize = dp(48);
+        int playSize = dp(rhythm ? 56 : 68);
+        dockPrevious.setLayoutParams(rhythm ? params(skipSize, skipSize)
+                : new LinearLayout.LayoutParams(0, skipSize, 1f));
+        dockNext.setLayoutParams(rhythm ? params(skipSize, skipSize)
+                : new LinearLayout.LayoutParams(0, skipSize, 1f));
+        LinearLayout.LayoutParams play = params(playSize, playSize);
+        play.leftMargin = play.rightMargin = dp(rhythm ? 3 : 0);
+        dockPlayPause.setLayoutParams(play);
+        int iconPadding = dp(rhythm ? 9 : 0);
+        dockPlayPause.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
+        dockPlayPause.setBackgroundDrawable(rhythm
+                ? buttonBackground(0xFF185687, 0xFF267BB2, 0xFF213F58)
+                : buttonBackground(0x00000000, 0xFF3A3A3A, 0x00000000));
+        int nextCover = dp(rhythm ? 34 : 44);
+        dockNextArtwork.setLayoutParams(params(nextCover, nextCover));
     }
 
     private void exitDockMode() {

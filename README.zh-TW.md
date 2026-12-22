@@ -8,7 +8,7 @@
 
 這是一款非官方的實驗性應用程式，可將 ARM Android 裝置用作 Spotify Connect 接收器。它會執行 Spotify Soloist，再將 PulseAudio 的 PCM 輸出傳給 Android 的 `AudioTrack`。
 
-> **0.24 Beta.** Legacy32 和 Universal 在 ARMv7 裝置上的最低 SDK 均為 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上確認 Soloist 可以播放。Android 2.2 實機播放尚未驗證，請在 Android 2.2 上手動輸入 API 金鑰。
+> **0.26 Beta.** Legacy32 和 Universal 在 ARMv7 裝置上的最低 SDK 均為 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上確認 Soloist 可以播放。Android 2.2 實機播放尚未驗證，請在 Android 2.2 上手動輸入 API 金鑰。
 
 ## 下載
 
@@ -73,10 +73,16 @@
 
 ## 更新記錄
 
-- 0.24 Beta – 如果更新或重新啟動應用程式後，舊的 Soloist 行程仍在使用資料目錄，接收器會結束該行程並使用已儲存的 Spotify 工作階段重新啟動。
+- 0.26 Beta – Rhythm and Waves 將專輯封面、曲目資訊和播放控制項集中在底座畫面下方的藍色面板。Bars and Waves 已恢復原本的配置。
+- 修正 Bars and Waves 在 Android 4.3 等系統的舊版 WebView 上無法啟動的問題。
 
 <details>
 <summary>查看舊版更新記錄</summary>
+
+- 0.25 Beta – Bars and Waves 底座模式將精簡的專輯封面、曲目資訊及播放控制項放在螢幕底部，為視覺效果保留更多空間。寬橫向螢幕的控制項位於曲目資訊旁，較窄的螢幕則顯示在下方。
+- 在底座選項中切換 **顯示遠端音量網址**，即可顯示或隱藏螢幕右上角的網址。
+
+- 0.24 Beta – 如果更新或重新啟動應用程式後，舊的 Soloist 行程仍在使用資料目錄，接收器會結束該行程並使用已儲存的 Spotify 工作階段重新啟動。
 
 - 0.23 Beta – 在同一區域網路的另一支手機上開啟 `http://IP:連接埠`。首次連線時點選 **Connect**，確認瀏覽器與接收器顯示的代碼相同後，在接收器上核准。遠端音量開啟期間，已核准的瀏覽器可以重新連線。
 
