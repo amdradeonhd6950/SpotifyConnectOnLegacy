@@ -8,7 +8,7 @@
 
 Aplicación experimental y no oficial que convierte dispositivos Android con procesador ARM en receptores de Spotify Connect. Ejecuta Spotify Soloist y envía la salida PCM de PulseAudio a `AudioTrack` en Android.
 
-> **0.26 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
+> **0.27 Beta.** Legacy32 y Universal requieren como mínimo Android 2.2 (API 8) en dispositivos ARMv7. Se confirmó la reproducción en el Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). La reproducción en equipos con Android 2.2 sigue pendiente de verificación. Introduce la clave API manualmente en Android 2.2.
 
 ## Descarga
 
@@ -73,11 +73,13 @@ Extrae el ejecutable del [archivo Linux de Spotify](https://developer.spotify.co
 
 ## Historial de cambios
 
-- 0.26 Beta – Rhythm and Waves agrupa la portada, los datos de la pista y los controles en un panel azul en la parte inferior del modo acoplado. Bars and Waves recupera su diseño original.
-- Se corrigió un fallo que impedía iniciar Bars and Waves en versiones antiguas de WebView, como la de Android 4.3.
+- 0.27 Beta – Las seis familias de visualizadores de WMP 8 ocupan toda la pantalla en modo acoplado y en el modo de solo visualización. Android 4.3 y versiones posteriores usan QuickJS para ejecutar los efectos originales incluidos en la aplicación. En dispositivos anteriores o cuando el motor no está disponible, la versión Java puede mostrar algunas diferencias.
 
 <details>
 <summary>Ver cambios de versiones anteriores</summary>
+
+- 0.26 Beta – Rhythm and Waves agrupa la portada, los datos de la pista y los controles en un panel azul en la parte inferior del modo acoplado. Bars and Waves recupera su diseño original.
+- Se corrigió un fallo que impedía iniciar Bars and Waves en versiones antiguas de WebView, como la de Android 4.3.
 
 - 0.25 Beta – El modo acoplado de Bars and Waves sitúa la portada, la información de la pista y los controles en la parte inferior para dejar más espacio al visualizador. En pantallas horizontales anchas, los controles quedan al lado de la pista. En pantallas estrechas, aparecen debajo.
 - Usa **Mostrar dirección del volumen remoto** en las opciones del modo acoplado para mostrar u ocultar la dirección de la esquina superior derecha.

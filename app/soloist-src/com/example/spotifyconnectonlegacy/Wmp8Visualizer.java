@@ -1,293 +1,196 @@
 package com.example.spotifyconnectonlegacy;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.Process;
 import android.os.SystemClock;
-import android.util.Base64;
-import android.view.MotionEvent;
+import android.util.Log;
+import android.view.View;
 
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import java.io.IOException;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-
-/** Plays the bundled Windows Media Player renderers in a local background surface. */
-final class Wmp8Visualizer extends WebView {
-    private static final String PAGE = "file:///android_asset/wmp8/index.html";
-    private static final long SAMPLE_POLL_MS = 42L;
-    // The pre-Chromium Energy Bliss filter reads only the last 512 stereo frames.
-    private static final int LEGACY_BLISS_BYTES = 512 * 4;
-    private static final long BARS_SAMPLE_MS = 20L;
-    final boolean legacyBliss;
+/** The worker owns the effect buffers. Only the UI thread touches the displayed bitmap. */
+final class Wmp8Visualizer extends View {
+    private final HandlerThread thread = new HandlerThread("WMP8", Process.THREAD_PRIORITY_BACKGROUND);
+    private final Handler worker;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final VisualizerPcm pcm = new VisualizerPcm();
-
-    private final Runnable feed = this::feedAudio;
-    private Wmp8Preset family;
-    private VisualizerQuality quality = VisualizerQuality.STANDARD;
+    private final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect viewport = new Rect();
+    private Wmp8Preset effect;
     private int preset;
-    private int targetFps;
-    private float refreshRate;
-    private boolean measureFps;
-    private int measuredFps;
-    private long measuredAt;
-    private int sentSequence;
-    private boolean ready;
+    private VisualizerQuality quality;
+    private int fps;
+    private float refresh;
+    private volatile Scene active;
+    private Bitmap frame;
+    private long renderedFrames;
     private boolean closed;
-    private boolean audioPending;
-    private final ExecutorService energyCoverEncoder = Executors.newSingleThreadExecutor();
-    private Future<?> energyCoverTask;
-    private Bitmap energyArtwork;
-    private String energyCover = "";
-    private int energyCoverEdge;
-    private CharSequence energyTitle = "";
-    private CharSequence energyArtist = "";
-    private String energyAlbum = "";
-    private String energyTrackScript = "";
 
-    @SuppressLint("SetJavaScriptEnabled")
-    Wmp8Visualizer(Context context, boolean legacyBliss) {
+    Wmp8Visualizer(Context context) {
         super(context);
-        this.legacyBliss = legacyBliss;
-        String page = legacyBliss ? "file:///android_asset/wmp8/legacy-bliss.html" : PAGE;
-        setBackgroundColor(Color.BLACK);
-        setFocusable(false);
-        if (Build.VERSION.SDK_INT >= 16) {
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-        setVerticalScrollBarEnabled(false);
-        setHorizontalScrollBarEnabled(false);
-        WebSettings settings = getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setAllowFileAccess(false);
-        if (Build.VERSION.SDK_INT >= 11) settings.setAllowContentAccess(false);
-        settings.setBlockNetworkLoads(true);
-        if (Build.VERSION.SDK_INT >= 16) {
-            settings.setAllowFileAccessFromFileURLs(false);
-            settings.setAllowUniversalAccessFromFileURLs(false);
-        }
-
-        setWebChromeClient(new WebChromeClient() {
-
-            @Override public void onReceivedTitle(WebView view, String title) {
-                if (closed || !measureFps || title == null || !title.startsWith("wmp-fps:")) return;
-                try {
-                    int start = "wmp-fps:".length();
-                    int end = title.indexOf(':', start);
-                    if (end < 0) return;
-                    measuredFps = Integer.parseInt(title.substring(start, end));
-                    measuredAt = SystemClock.uptimeMillis();
-                } catch (NumberFormatException ignored) {
-                    // The regular document title is independent of telemetry.
-                }
-            }
-        });
-        setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return true;
-            }
-
-            @Override public void onPageFinished(WebView view, String url) {
-                if (closed || ready || !page.equals(url)) return;
-                ready = true;
-                configure();
-                DockVisualizer.startPcmCapture(pcm);
-                post(feed);
-            }
-        });
-        loadUrl(page);
+        thread.start();
+        worker = new Handler(thread.getLooper());
+        DockVisualizer.startPcmCapture(pcm);
     }
 
-
-
-    void showPreset(Wmp8Preset family, int preset, VisualizerQuality quality, int fps,
-                    float refresh, boolean measureFps) {
-        if (this.family == family && this.preset == preset && this.quality == quality
-                && targetFps == fps && refreshRate == refresh && this.measureFps == measureFps) return;
-        this.family = family;
-        if (family != Wmp8Preset.ENERGY_BLISS) {
-            cancelEnergyCoverTask();
-            energyArtwork = null;
-            energyCover = energyTrackScript = "";
-            energyCoverEdge = 0;
-            energyTitle = energyArtist = energyAlbum = "";
-        }
-        pcm.setSampleIntervalMs(family == Wmp8Preset.BARS ? BARS_SAMPLE_MS : SAMPLE_POLL_MS);
+    void showPreset(Wmp8Preset effect, int preset, VisualizerQuality quality, int fps, float refresh) {
+        if (this.effect == effect && this.preset == preset && this.quality == quality
+                && this.fps == fps && this.refresh == refresh) return;
+        this.effect = effect;
         this.preset = preset;
         this.quality = quality;
-        this.targetFps = fps;
-        this.refreshRate = refresh;
-        this.measureFps = measureFps;
-        measuredAt = 0L;
-        configure();
-    }
-
-    void updateEnergyBlissTrack(CharSequence title, CharSequence artist, String album, Bitmap artwork) {
-        if (family != Wmp8Preset.ENERGY_BLISS) return;
-        if (energyTrackScript.length() > 0 && energyArtwork == artwork
-                && android.text.TextUtils.equals(energyTitle, title)
-                && android.text.TextUtils.equals(energyArtist, artist) && energyAlbum.equals(album)) return;
-        energyTitle = title;
-        energyArtist = artist;
-        energyAlbum = album;
-        if (energyArtwork != artwork) {
-            cancelEnergyCoverTask();
-            energyArtwork = artwork;
-            energyCover = "";
-            energyCoverEdge = 0;
-        }
-        energyTrackScript = "";
-        sendEnergyBlissTrack();
-    }
-
-    private void sendEnergyBlissTrack() {
-        if (!ready || closed || getWidth() <= 0 || getHeight() <= 0) return;
-        if (energyArtwork == null) {
-            energyCover = "";
-        } else {
-            // The cover spans up to 140 units on Energy Bliss's 640 × 480 stage.
-            float scale = Math.min(getWidth() / 640f, getHeight() / 480f);
-            int edge = Math.max(1, Math.round(140 * scale));
-            edge = Math.min(edge, Math.max(energyArtwork.getWidth(), energyArtwork.getHeight()));
-            if (energyCoverEdge != edge) {
-                energyCoverEdge = edge;
-                queueEnergyCover(energyArtwork, edge);
-            }
-        }
-        if (energyTrackScript.length() == 0) {
-            energyTrackScript = "track(" + jsString(energyTitle.toString()) + ","
-                    + jsString(energyArtist.toString()) + "," + jsString(energyAlbum) + ","
-                    + jsString(energyCover) + ")";
-        }
-        runScript(energyTrackScript);
-    }
-
-    private void queueEnergyCover(Bitmap artwork, int edge) {
-        cancelEnergyCoverTask();
-        energyCoverTask = energyCoverEncoder.submit(() -> {
-            String cover = encodeEnergyCover(artwork, edge);
-            post(() -> {
-                if (closed || family != Wmp8Preset.ENERGY_BLISS
-                        || energyArtwork != artwork || energyCoverEdge != edge) return;
-                energyCover = cover;
-                energyTrackScript = "";
-                sendEnergyBlissTrack();
-            });
-        });
-    }
-
-    private void cancelEnergyCoverTask() {
-        if (energyCoverTask == null) return;
-        energyCoverTask.cancel(false);
-        energyCoverTask = null;
-    }
-
-    private static String encodeEnergyCover(Bitmap artwork, int edge) {
-        int longest = Math.max(artwork.getWidth(), artwork.getHeight());
-        Bitmap thumbnail = artwork;
-        if (longest > edge) {
-            thumbnail = Bitmap.createScaledBitmap(artwork,
-                    Math.max(1, Math.round(artwork.getWidth() * (float) edge / longest)),
-                    Math.max(1, Math.round(artwork.getHeight() * (float) edge / longest)), true);
-        }
-        java.io.ByteArrayOutputStream encoded = new java.io.ByteArrayOutputStream();
-        try {
-            if (!thumbnail.compress(Bitmap.CompressFormat.JPEG, 88, encoded)) return "";
-            return "data:image/jpeg;base64," + Base64.encodeToString(encoded.toByteArray(), Base64.NO_WRAP);
-        } finally {
-            if (thumbnail != artwork) thumbnail.recycle();
-        }
-    }
-
-    private static String jsString(String value) {
-        return org.json.JSONObject.quote(value).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
-    }
-
-    int measuredFps(long now) {
-        return measuredAt > 0 && now - measuredAt < 1800L ? measuredFps : 0;
-    }
-
-    void close() {
-        closed = true;
-        energyCoverEncoder.shutdownNow();
-        removeCallbacks(feed);
-        DockVisualizer.stopPcmCapture(pcm);
-        stopLoading();
-        destroy();
-    }
-
-    @Override public boolean onTouchEvent(MotionEvent event) {
-        return false;
+        this.fps = fps;
+        this.refresh = refresh;
+        pcm.setSampleIntervalMs(Math.max(8, Math.min(42, 1000 / Math.max(1, fps))));
+        restart();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        configure();
+        viewport.set(0, 0, w, h);
+        restart();
     }
 
-    private void configure() {
-        int viewportWidth = getWidth();
-        int viewportHeight = getHeight();
-        if (!ready || closed || family == null || viewportWidth <= 0 || viewportHeight <= 0) return;
-        int sdk = Build.VERSION.SDK_INT;
-        // Energy Bliss uses the native view pixels; the WMP 8 effects use their performance buffers.
-        int width = viewportWidth;
-        int height = viewportHeight;
-        if (family != Wmp8Preset.ENERGY_BLISS) {
-            int longest = Math.max(viewportWidth, viewportHeight);
-            int edge = quality.bufferEdge(sdk, targetFps);
-            if (family == Wmp8Preset.AMBIENCE) {
-                if (sdk > 25 && targetFps <= 60) edge = 256;
-                // Keep the original 4:3 budget when the window gets closer to square.
-                double ratio = Math.min(viewportWidth, viewportHeight) / (double) longest;
-                if (ratio > 0.75) edge = (int) (edge * Math.sqrt(0.75 / ratio));
-            }
-            int minimum = family == Wmp8Preset.AMBIENCE ? 16 : 4;
-            width = Math.max(minimum, VisualizerQuality.bufferAxis(viewportWidth, longest, edge, 1));
-            height = Math.max(minimum, VisualizerQuality.bufferAxis(viewportHeight, longest, edge, 1));
+    private void restart() {
+        stopScene();
+        frame = null;
+        invalidate();
+        int longest = Math.max(getWidth(), getHeight());
+        if (closed || effect == null || getWidth() == 0 || getHeight() == 0) return;
+        int edge = quality.bufferEdge(Build.VERSION.SDK_INT, fps);
+        if (effect == Wmp8Preset.AMBIENCE) {
+            if (Build.VERSION.SDK_INT > 25 && fps <= 60) edge = 256;
+            double ratio = Math.min(getWidth(), getHeight()) / (double) longest;
+            if (ratio > .75) edge = (int) (edge * Math.sqrt(.75 / ratio));
         }
-        int webFps = quality.webFps(sdk, targetFps);
-        runScript("configure(" + family.ordinal() + "," + preset + "," + width + "," + height
-                + "," + webFps + "," + refreshRate + "," + measureFps + ","
-                + viewportWidth + "," + viewportHeight + ")");
-        if (family == Wmp8Preset.ENERGY_BLISS) sendEnergyBlissTrack();
+        int width = Math.max(16, VisualizerQuality.bufferAxis(getWidth(), longest, edge, 1));
+        int height = Math.max(16, VisualizerQuality.bufferAxis(getHeight(), longest, edge, 1));
+        // The original Plenoptic surface is fixed. Battery requires a square or wider stage.
+        if (effect == Wmp8Preset.PLENOPTIC) {
+            width = 256;
+            height = 192;
+        } else if (effect == Wmp8Preset.BATTERY) {
+            height = Math.min(width, height);
+        }
+        active = new Scene(effect, preset, width, height, quality.legacyFps(Build.VERSION.SDK_INT, fps), refresh);
+        worker.post(active);
     }
 
-    private void feedAudio() {
-        if (!ready || closed) return;
-        if (!audioPending && isShown() && pcm.read(SystemClock.uptimeMillis())
-                && sentSequence != pcm.sequence()) {
-            sentSequence = pcm.sequence();
-            byte[] samples = pcm.snapshot();
-            int length = legacyBliss ? LEGACY_BLISS_BYTES : samples.length;
-            String snapshot = Base64.encodeToString(samples, samples.length - length, length, Base64.NO_WRAP);
-            String call = "feed('" + snapshot + "')";
-            if (Build.VERSION.SDK_INT >= 19) {
-                // Drop stale windows instead of queueing FFT work behind a slow render.
-                audioPending = true;
-                evaluateJavascript(script(call), result -> audioPending = false);
+    @Override protected void onDraw(Canvas canvas) {
+        if (frame != null) canvas.drawBitmap(frame, null, viewport, filter);
+    }
+
+    long renderedFrames() {
+        return renderedFrames;
+    }
+
+    private void stopScene() {
+        Scene old = active;
+        active = null;
+        if (old == null) return;
+        worker.removeCallbacks(old);
+        main.removeCallbacks(old.present);
+        // Release the native context on its owner thread, after any in-flight frame.
+        worker.post(old::release);
+    }
+
+    void close() {
+        if (closed) return;
+        closed = true;
+        stopScene();
+        DockVisualizer.stopPcmCapture(pcm);
+        main.removeCallbacksAndMessages(null);
+        worker.post(thread::quit);
+        frame = null;
+    }
+
+    private final class Scene implements Runnable {
+        final Wmp8Preset family;
+        final int choice, width, height, limit;
+        final float hz;
+        final VisualizerFrameCadence cadence = new VisualizerFrameCadence();
+        final Runnable present = this::presentFrame;
+        Wmp8Engine engine;
+        Wmp8Renderer fallback;
+        int[] pixels;
+        long lastPlaying;
+        int sequence;
+        boolean visible;
+        long deadline;
+
+        Scene(Wmp8Preset family, int choice, int width, int height, int limit, float hz) {
+            this.family = family;
+            this.choice = choice;
+            this.width = width;
+            this.height = height;
+            this.limit = limit;
+            this.hz = hz;
+        }
+
+        void release() {
+            if (engine != null) engine.close();
+            engine = null;
+        }
+
+        private void render(boolean playing) {
+            if (fallback == null && Build.VERSION.SDK_INT >= 18) {
+                try {
+                    if (engine == null) {
+                        engine = new Wmp8Engine(getContext().getAssets(), family, choice,
+                                width, height, limit, hz);
+                    }
+                    engine.render(playing ? pcm.snapshot() : null);
+                    pixels = engine.pixels;
+                    return;
+                } catch (IOException | RuntimeException | LinkageError failure) {
+                    Log.w("Wmp8Visualizer", "Cannot render " + family + " preset " + choice, failure);
+                    release();
+                }
+            }
+            if (fallback == null) fallback = new Wmp8Renderer(family, choice, width, height);
+            if (playing) fallback.render(pcm.snapshot());
+            pixels = playing ? fallback.pixels : null;
+        }
+
+        @Override public void run() {
+            if (active != this) return;
+            long started = System.nanoTime();
+            long now = SystemClock.uptimeMillis();
+            boolean playing = pcm.read(now);
+            if (playing ? sequence == pcm.sequence() : !visible && (engine == null || now - lastPlaying > 800)) {
+                worker.postDelayed(this, playing ? 5 : 65);
+                return;
+            }
+            if (playing) {
+                lastPlaying = now;
+                sequence = pcm.sequence();
+            }
+            render(playing);
+            visible = playing;
+            long delay = cadence.frameDelayMs(limit, hz, started, playing);
+            deadline = SystemClock.uptimeMillis() + delay;
+            if (active == this) main.post(present);
+        }
+
+        private void presentFrame() {
+            if (active != this) return;
+            if (pixels != null) {
+                if (frame == null) frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                frame.setPixels(pixels, 0, width, 0, 0, width, height);
+                renderedFrames++;
             } else {
-                runScript(call);
+                frame = null;
             }
+            invalidate();
+            // Schedule only after copying so slow UI frames cannot queue stale audio.
+            worker.postAtTime(this, deadline);
         }
-        postDelayed(feed, family == Wmp8Preset.BARS ? BARS_SAMPLE_MS : SAMPLE_POLL_MS);
-    }
-
-    private void runScript(String call) {
-        if (Build.VERSION.SDK_INT >= 19) evaluateJavascript(script(call), null);
-        else loadUrl("javascript:" + script(call));
-    }
-
-    private String script(String call) {
-        if (legacyBliss) {
-            return "if(window.LegacyBliss){window.LegacyBliss." + call + ";}";
-        }
-        return "if(window.Wmp8Dock){window.Wmp8Dock." + call + ";}";
     }
 }

@@ -75,6 +75,14 @@ final class AlchemyAudio {
     private static int spectrumByte(double previous, double older, double coefficient) {
         double power = (previous * previous + older * older - coefficient * previous * older)
                 / (WINDOW_SAMPLES * WINDOW_SAMPLES);
+        return spectrumLevel(power);
+    }
+
+    static double window(int sample) {
+        return SpectrumTables.WINDOW[sample];
+    }
+
+    static int spectrumLevel(double power) {
         // WMP rounds the logarithmic mantissa and exponent contributions separately.
         int bits = Float.floatToIntBits((float) Math.max(0, power));
         int exponentLevel = SpectrumTables.EXPONENT[(bits >>> 23) & 0xff];

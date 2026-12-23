@@ -8,7 +8,7 @@
 
 구형 ARM Android 기기를 Spotify Connect 재생 기기로 사용하기 위한 비공식 실험 앱입니다. Spotify Soloist를 실행하고, PulseAudio PCM 출력을 Android `AudioTrack`으로 연결합니다.
 
-> **0.26 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
+> **0.27 Beta.** Legacy32와 Universal의 최소 SDK는 Android 2.2(API 8)이며, Android 2.2에서는 ARMv7 기기가 대상입니다. Motorola RAZR XT910(Android 2.3, Linux 2.6.35)에서 Soloist 재생을 확인했습니다. Android 2.2 실기기 재생은 아직 검증되지 않았으며, API 키는 직접 입력합니다.
 
 ## 다운로드
 
@@ -58,13 +58,17 @@ Android 6.0(API 23) 이상에서는 키를 Android Keystore 기반 암호화로 
 - Android 8~9의 ARM64 기기를 위한 Soloist 및 PulseAudio 직접 실행 경로
 - ARM32 전용과 ARM32/ARM64 통합 빌드 제공
 
+## 0.27 Beta 변경 사항
+
+- 도킹 화면과 비주얼라이저 전용 화면에서 WMP 8 비주얼라이저 6종을 화면 전체에 맞춰 표시합니다. Android 4.3 이상에서는 QuickJS로 기존 렌더러를 실행합니다. 이전 기기나 원본 엔진을 불러올 수 없는 기기에서는 Java 렌더러를 사용해 일부 효과가 다르게 보일 수 있습니다.
+
+<details>
+<summary>이전 버전 변경 사항 보기</summary>
+
 ## 0.26 Beta 변경 사항
 
 - Rhythm and Waves 도킹 화면에서는 앨범아트와 곡 정보, 재생 버튼을 파란색 하단 패널에 표시합니다. Bars and Waves는 기존 배치로 돌아갑니다.
 - Android 4.3 등 구형 WebView에서 Bars and Waves가 시작되지 않던 문제를 수정했습니다.
-
-<details>
-<summary>이전 버전 변경 사항 보기</summary>
 
 ## 0.25 Beta 변경 사항
 

@@ -8,7 +8,7 @@
 
 ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーにする非公式の実験的アプリです。Spotify Soloist を実行し、PulseAudio の PCM 出力を Android の `AudioTrack` に送ります。
 
-> **0.26 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
+> **0.27 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
 
 ## ダウンロード
 
@@ -73,11 +73,13 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 
 ## 更新履歴
 
-- 0.26 Beta – Rhythm and Waves のドック画面では、アルバムアート、曲情報、再生ボタンを下部の青いパネルにまとめました。Bars and Waves は元の配置に戻しました。
-- Android 4.3 などの古い WebView で Bars and Waves が起動しない問題を修正しました。
+- 0.27 Beta – WMP 8 の全6系統のビジュアライザーがドック表示と単独表示で画面全体に広がります。Android 4.3 以降では QuickJS で従来の描画エンジンを実行します。古い端末やエンジンを利用できない環境では Java で描画するため、見た目が異なる場合があります。
 
 <details>
 <summary>以前のバージョンの変更を見る</summary>
+
+- 0.26 Beta – Rhythm and Waves のドック画面では、アルバムアート、曲情報、再生ボタンを下部の青いパネルにまとめました。Bars and Waves は元の配置に戻しました。
+- Android 4.3 などの古い WebView で Bars and Waves が起動しない問題を修正しました。
 
 - 0.25 Beta – Bars and Waves のドック表示では、コンパクトなアルバムアート、曲情報、再生ボタンを画面下部に配置し、ビジュアライザーを広く表示します。横長の画面ではボタンを曲情報の横に、狭い画面ではその下に表示します。
 - ドックのオプションで **リモート音量のアドレスを表示** を切り替え、ドック画面の右上にアドレスを表示できます。

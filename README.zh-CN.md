@@ -8,7 +8,7 @@
 
 这是一款非官方的实验性应用，可将 ARM Android 设备用作 Spotify Connect 接收器。应用运行 Spotify Soloist，并将 PulseAudio 的 PCM 输出传给 Android 的 `AudioTrack`。
 
-> **0.26 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
+> **0.27 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
 
 ## 下载
 
@@ -73,11 +73,13 @@
 
 ## 更新记录
 
-- 0.26 Beta – Rhythm and Waves 在底座画面底部的蓝色面板中显示专辑封面、曲目信息和播放控件。Bars and Waves 已恢复原有布局。
-- 修复了 Bars and Waves 在 Android 4.3 等系统的旧版 WebView 上无法启动的问题。
+- 0.27 Beta – WMP 8 的六类可视化效果会铺满底座模式和纯可视化模式的画面。Android 4.3 及更高版本通过 QuickJS 运行原有的渲染器。旧设备或引擎不可用时会改用 Java 渲染，部分效果可能有所不同。
 
 <details>
 <summary>查看早期版本的更新记录</summary>
+
+- 0.26 Beta – Rhythm and Waves 在底座画面底部的蓝色面板中显示专辑封面、曲目信息和播放控件。Bars and Waves 已恢复原有布局。
+- 修复了 Bars and Waves 在 Android 4.3 等系统的旧版 WebView 上无法启动的问题。
 
 - 0.25 Beta – Bars and Waves 底座模式将紧凑的专辑封面、曲目信息及播放控件放在屏幕底部，为可视化效果留出更多空间。宽横屏上的播放控件位于曲目信息旁，较窄屏幕则显示在下方。
 - 在底座选项中切换 **显示远程音量地址**，可显示或隐藏屏幕右上角的地址。

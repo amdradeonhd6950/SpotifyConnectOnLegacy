@@ -8,7 +8,7 @@
 
 An unofficial, experimental app that turns ARM Android devices into Spotify Connect receivers. It runs Spotify Soloist and sends PulseAudio PCM output to Android `AudioTrack`.
 
-> **0.26 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
+> **0.27 Beta.** Legacy32 and Universal both target ARMv7 devices from Android 2.2 (API 8). Soloist playback was confirmed on the Motorola RAZR XT910 (Android 2.3, Linux 2.6.35). Playback on Android 2.2 hardware is unverified. Enter the API key manually on Android 2.2.
 
 ## Download
 
@@ -58,13 +58,17 @@ The app follows your **Device language** by default. Open **⋮ → Language** t
 - Direct Soloist and PulseAudio launch paths for ARM64 devices on Android 8–9
 - ARM32-only and combined ARM32/ARM64 builds
 
+## 0.27 Beta
+
+- All six WMP 8 visualizer families fill the dock and visualizer-only screens. Android 4.3 and later run the original bundled renderers with QuickJS. On older devices or when the engine is unavailable, the Java fallback can look different.
+
+<details>
+<summary>Show changes in earlier versions</summary>
+
 ## 0.26 Beta
 
 - Rhythm and Waves now groups album art, track details, and playback controls in a blue panel at the bottom of the dock. Bars and Waves uses its original layout again.
 - Fixed a startup failure in Bars and Waves on older WebViews, including Android 4.3.
-
-<details>
-<summary>Show changes in earlier versions</summary>
 
 ## 0.25 Beta
 

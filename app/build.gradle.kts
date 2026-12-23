@@ -61,8 +61,8 @@ android {
         applicationId = "com.example.spotifyconnectonlegacy"
         minSdk = 8
         targetSdk = 36
-        versionCode = 26
-        versionName = "0.26 Beta"
+        versionCode = 27
+        versionName = "0.27 Beta"
     }
 
     if (useLocalSigning) {
@@ -196,4 +196,5 @@ dependencies {
     // The last ZXing core release built for Java 7 keeps the QR decoder compatible with API 14.
     implementation("com.google.zxing:core:3.3.3")
     implementation("org.conscrypt:conscrypt-android:2.5.2")
+    implementation("app.cash.quickjs:quickjs-android:0.9.2")
 }

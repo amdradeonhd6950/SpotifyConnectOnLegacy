@@ -41,7 +41,7 @@ enum VisualizerQuality {
         return Math.max(alignment, scaled / alignment * alignment);
     }
 
-    int webFps(int sdk, int targetFps) {
+    int legacyFps(int sdk, int targetFps) {
         if (sdk >= 19) return targetFps;
         return Math.min(targetFps, this == STANDARD ? 17 : 30);
     }

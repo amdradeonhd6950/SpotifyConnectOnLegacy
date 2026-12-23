@@ -1,4 +1,4 @@
-/* Runs the original WMP effects in one WebView and presents directly to its Canvas. */
+/* Shared audio and effect logic for WMP 8 in QuickJS and Energy Bliss in WebView. */
 (function (root) {
     "use strict";
 
@@ -6,8 +6,8 @@
     if (!core) return;
     var families = [core.Bars, core.Spikes, root.Wmp8DotPlane, core.Ambience,
         core.Battery, core.Plenoptic, root.EnergyBliss];
-    var canvas = document.getElementById("visualizer");
-    var context = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
+    var canvas = root.document && root.document.getElementById("visualizer");
+    var context = canvas && (canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d"));
     var requestAnimationFrame = root.requestAnimationFrame || root.webkitRequestAnimationFrame;
     var pcm = new Int16Array(4096);
     var analyzer = new core.WmpAnalyzer(44100, 2, "wmp7");
@@ -156,6 +156,7 @@
         }
         renderWidth = width;
         renderHeight = height;
+        if (!canvas) return;
         layoutCanvas();
         barsIdlePresented = false;
         idleUntil = Date.now() + 800;
@@ -171,7 +172,7 @@
 
     function analyzeAudio() {
         if (pendingAudio === null) return;
-        var bytes = root.atob(pendingAudio);
+        var bytes = canvas ? root.atob(pendingAudio) : pendingAudio;
         pendingAudio = null;
         if (bytes.length !== pcm.length * 2) return;
         level.timeStamp = (lastAudio - timeOrigin + 1) * 10000;
@@ -179,8 +180,8 @@
             // Scope and Dots read the waveform only. It is the high PCM byte biased by 128.
             var left = level.wave[0], right = level.wave[1];
             for (var sample = 0; sample < left.length; sample++) {
-                left[sample] = bytes.charCodeAt(sample * 4 + 1) ^ 128;
-                right[sample] = bytes.charCodeAt(sample * 4 + 3) ^ 128;
+                left[sample] = (bytes.charCodeAt(sample * 4 + 1) & 255) ^ 128;
+                right[sample] = (bytes.charCodeAt(sample * 4 + 3) & 255) ^ 128;
             }
             return;
         }
@@ -191,8 +192,8 @@
         var waveLength = level.wave[0].length;
         for (var frame = 0; frame < leftHistory.length; frame++) {
             var p = frame * 4;
-            var l = (bytes.charCodeAt(p) | bytes.charCodeAt(p + 1) << 8) << 16 >> 16;
-            var r = (bytes.charCodeAt(p + 2) | bytes.charCodeAt(p + 3) << 8) << 16 >> 16;
+            var l = ((bytes.charCodeAt(p) & 255) | (bytes.charCodeAt(p + 1) & 255) << 8) << 16 >> 16;
+            var r = ((bytes.charCodeAt(p + 2) & 255) | (bytes.charCodeAt(p + 3) & 255) << 8) << 16 >> 16;
             if (plenopticMotion) {
                 pcm[2 * frame] = l;
                 pcm[2 * frame + 1] = r;
@@ -249,6 +250,29 @@
         return false;
     }
 
+    function prepareLevel(tick, playing) {
+        level.state = playing ? 2 : 0;
+        if (playing) {
+            analyzeAudio();
+            barsIdlePresented = false;
+        }
+        var renderLevel = level;
+        if (plenopticMotion) {
+            var scene = engine.dll || engine.current + 1;
+            plenopticMotion.advance(tick, playing, scene === 5);
+            // Smokey Circles and Smokey Lines use the waveform to shape their trails.
+            if (playing && (scene === 1 || scene === 2)) renderLevel = plenopticMotion.scrollWave();
+        }
+        return renderLevel;
+    }
+
+    function advanceRandom(playing) {
+        if (plenopticMotion && playing && selectedPreset === 0) {
+            // Random keeps its built-in scene selection and cycles more often at the faster clock.
+            engine.countdown = Math.min(engine.countdown, 45);
+        }
+    }
+
     function drawFrame(vsyncTime) {
         scheduled = false;
         if (!engine || !context) return;
@@ -264,18 +288,7 @@
 
         var due = nextFrame || tick;
         var bars = families[selectedFamily] === core.Bars;
-        level.state = playing ? 2 : 0;
-        if (playing) {
-            analyzeAudio();
-            barsIdlePresented = false;
-        }
-        var renderLevel = level;
-        if (plenopticMotion) {
-            var scene = engine.dll || engine.current + 1;
-            plenopticMotion.advance(tick, playing, scene === 5);
-            // Smokey Circles and Smokey Lines use the waveform to shape their trails.
-            if (playing && (scene === 1 || scene === 2)) renderLevel = plenopticMotion.scrollWave();
-        }
+        var renderLevel = prepareLevel(tick, playing);
         // Keep the last Bars texture while waiting for new samples. Clear only once on pause.
         var held = bars && (playing ? engine.lastTimeStamp === level.timeStamp : barsIdlePresented);
         var updated = !held && (families[selectedFamily] === root.EnergyBliss ? engine.draw(renderLevel)
@@ -284,10 +297,7 @@
             if (reportFps) reportFrames++;
             barsIdlePresented = bars && !playing;
         }
-        if (plenopticMotion && playing && selectedPreset === 0) {
-            // Random keeps its built-in scene selection and cycles more often at the faster clock.
-            engine.countdown = Math.min(engine.countdown, 45);
-        }
+        advanceRandom(playing);
         var finished = clock();
         if (reportFps && finished - reportStart >= 1000) {
             document.title = "wmp-fps:" + Math.round(reportFrames * 1000 / (finished - reportStart))
@@ -380,4 +390,35 @@
     }
 
     root.Wmp8Dock = { configure: configure, feed: feed, track: track };
+
+    if (!canvas) {
+        // QuickJS Java transports strings. Two 12-bit code units carry every RGB bit
+        // without NULs or surrogate pairs. Limit apply() to a small, fixed stack frame.
+        var words = new Uint16Array(512);
+        root.Wmp8Native = {
+            start: function (family, preset, width, height, fps, refresh) {
+                configure(family, preset, width, height, fps, refresh, false, width, height);
+            },
+            frame: function (samples, tick) {
+                pendingAudio = samples;
+                lastAudio = timeOrigin + tick;
+                var playing = samples.length !== 0;
+                var surface = engine.render(prepareLevel(tick, playing));
+                advanceRandom(playing);
+                var result = "";
+                var pixels = surface.px;
+                for (var base = 0; base < pixels.length; base += 256) {
+                    var end = Math.min(base + 256, pixels.length);
+                    var n = 0;
+                    for (var i = base; i < end; i++) {
+                        var rgb = pixels[i];
+                        words[n++] = 4096 | ((rgb >>> 12) & 4095);
+                        words[n++] = 4096 | (rgb & 4095);
+                    }
+                    result += String.fromCharCode.apply(null, n === 512 ? words : words.subarray(0, n));
+                }
+                return result;
+            }
+        };
+    }
 }(window));

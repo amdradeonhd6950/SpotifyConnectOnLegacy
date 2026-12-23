@@ -146,6 +146,7 @@ public class SoloistMainActivity extends Activity {
     private boolean dockUsesRhythmLayout;
     private DockVisualizer dockVisualizer;
     private Wmp8Visualizer dockWmp8Visualizer;
+    private EnergyBlissVisualizer dockEnergyBliss;
     private RhythmWavesVisualizer dockRhythmWaves;
     private SonyVisualizer dockSonyVisualizer;
     private boolean sonyVisualizerAvailable;
@@ -1275,8 +1276,8 @@ public class SoloistMainActivity extends Activity {
                 String message = tr(R.string.graphics_result,
                         frames, fps, tr(quality.label), targetFps);
                 if (sdk < 19) {
-                    int webFps = quality.webFps(sdk, targetFps);
-                    message += "\n" + tr(R.string.graphics_wmp_target, webFps);
+                    int legacyFps = quality.legacyFps(sdk, targetFps);
+                    message += "\n" + tr(R.string.graphics_wmp_target, legacyFps);
                 }
                 result.setText(message);
                 close.setText(tr(R.string.close));
@@ -1510,18 +1511,29 @@ public class SoloistMainActivity extends Activity {
         boolean showSony = showBackdrop && effect == Wmp8Preset.SONY;
         if (!showRhythm) closeRhythmWavesVisualizer();
         if (!showSony) closeSonyVisualizer();
-        if (effect != null && showBackdrop && !showRhythm && !showSony) {
-            boolean legacyBliss = Build.VERSION.SDK_INT < 19 && effect == Wmp8Preset.ENERGY_BLISS;
-            if (dockWmp8Visualizer != null && dockWmp8Visualizer.legacyBliss != legacyBliss) closeWmp8Visualizer();
+        boolean showEnergy = showBackdrop && effect == Wmp8Preset.ENERGY_BLISS;
+        if (!showEnergy && dockEnergyBliss != null) {
+            dockBackdrop.removeView(dockEnergyBliss);
+            dockEnergyBliss.close();
+            dockEnergyBliss = null;
+        }
+        if (effect != null && showBackdrop && !showRhythm && !showSony && !showEnergy) {
             if (dockWmp8Visualizer == null) {
-                dockWmp8Visualizer = new Wmp8Visualizer(this, legacyBliss);
+                dockWmp8Visualizer = new Wmp8Visualizer(this);
                 dockBackdrop.addView(dockWmp8Visualizer, new FrameLayout.LayoutParams(-1, -1));
             }
-            dockWmp8Visualizer.showPreset(effect, effect.rendererIndex(readWmp8Preset(effect)),
-                    visualizerQuality, targetFps, refresh, showDockFps);
-            updateEnergyBlissTrack();
+            dockWmp8Visualizer.showPreset(effect, readWmp8Preset(effect),
+                    visualizerQuality, targetFps, refresh);
         } else {
             closeWmp8Visualizer();
+        }
+        if (showEnergy) {
+            if (dockEnergyBliss == null) {
+                dockEnergyBliss = new EnergyBlissVisualizer(this);
+                dockBackdrop.addView(dockEnergyBliss, new FrameLayout.LayoutParams(-1, -1));
+            }
+            dockEnergyBliss.setRenderSettings(visualizerQuality, targetFps, refresh, showDockFps);
+            updateEnergyBlissTrack();
         }
         if (showRhythm) {
             if (dockRhythmWaves == null) {
@@ -1540,7 +1552,7 @@ public class SoloistMainActivity extends Activity {
         }
         int refreshTarget = showSony ? Math.min(30, targetFps) : targetFps;
         updateDockRefreshRate(rendering ? refreshTarget : 0);
-        View fpsSource = dockWmp8Visualizer;
+        View fpsSource = showEnergy ? dockEnergyBliss : dockWmp8Visualizer;
         if (visualizer) fpsSource = dockVisualizer;
         if (showRhythm) fpsSource = dockRhythmWaves;
         if (showSony) fpsSource = dockSonyVisualizer;
@@ -1582,8 +1594,8 @@ public class SoloistMainActivity extends Activity {
         long now = android.os.SystemClock.uptimeMillis();
         long count = dockRenderedFrames();
         long elapsed = Math.max(1L, now - lastFpsTime);
-        int fps = dockFpsSource instanceof Wmp8Visualizer
-                ? ((Wmp8Visualizer) dockFpsSource).measuredFps(now)
+        int fps = dockFpsSource instanceof EnergyBlissVisualizer
+                ? ((EnergyBlissVisualizer) dockFpsSource).measuredFps(now)
                 : Math.round((count - lastFpsCount) * 1000f / elapsed);
         lastFpsCount = count;
         lastFpsTime = now;
@@ -1593,6 +1605,9 @@ public class SoloistMainActivity extends Activity {
     }
 
     private long dockRenderedFrames() {
+        if (dockFpsSource instanceof Wmp8Visualizer) {
+            return ((Wmp8Visualizer) dockFpsSource).renderedFrames();
+        }
         if (dockFpsSource instanceof SonyVisualizer) {
             return ((SonyVisualizer) dockFpsSource).renderedFrames();
         }
@@ -1828,8 +1843,8 @@ public class SoloistMainActivity extends Activity {
     }
 
     private void updateEnergyBlissTrack() {
-        if (dockWmp8Visualizer != null) {
-            dockWmp8Visualizer.updateEnergyBlissTrack(titleView.getText(), artistView.getText(),
+        if (dockEnergyBliss != null) {
+            dockEnergyBliss.updateEnergyBlissTrack(titleView.getText(), artistView.getText(),
                     currentAlbumName, currentArtwork);
         }
     }
