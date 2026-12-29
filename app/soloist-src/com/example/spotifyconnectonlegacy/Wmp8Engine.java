@@ -59,14 +59,23 @@ final class Wmp8Engine {
             input = new String(samples);
         }
         String rgb = bridge.frame(input, SystemClock.uptimeMillis() - origin);
-        if (rgb.length() != pixels.length * 2) {
-            throw new IllegalStateException("Unexpected WMP frame length " + rgb.length());
+        int out = 0;
+        for (int i = 0; i < rgb.length();) {
+            int high = rgb.charAt(i++);
+            int count = 1;
+            if (high >= 0x2000) {
+                count = high - 0x2000;
+                high = rgb.charAt(i++);
+            }
+            int color = 0xff000000 | (high & 4095) << 12 | (rgb.charAt(i++) & 4095);
+            if (count == 1) {
+                pixels[out++] = color;
+            } else {
+                java.util.Arrays.fill(pixels, out, out + count, color);
+                out += count;
+            }
         }
-        for (int i = 0; i < pixels.length; i++) {
-            int high = rgb.charAt(i * 2) & 4095;
-            int low = rgb.charAt(i * 2 + 1) & 4095;
-            pixels[i] = 0xff000000 | high << 12 | low;
-        }
+        if (out != pixels.length) throw new IllegalStateException("Incomplete WMP frame");
     }
 
     void close() {

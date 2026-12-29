@@ -49,7 +49,9 @@ final class Wmp8Visualizer extends View {
         this.quality = quality;
         this.fps = fps;
         this.refresh = refresh;
-        pcm.setSampleIntervalMs(Math.max(8, Math.min(42, 1000 / Math.max(1, fps))));
+        // PCM arrives in chunks. Publish often enough that rounding to the next chunk
+        // doesn't turn a 30 fps request into a 15 fps feed.
+        pcm.setSampleIntervalMs(Math.max(8, Math.min(32, 500 / Math.max(1, fps))));
         restart();
     }
 
@@ -72,14 +74,7 @@ final class Wmp8Visualizer extends View {
         }
         int width = Math.max(16, VisualizerQuality.bufferAxis(getWidth(), longest, edge, 1));
         int height = Math.max(16, VisualizerQuality.bufferAxis(getHeight(), longest, edge, 1));
-        // The original Plenoptic surface is fixed. Battery requires a square or wider stage.
-        if (effect == Wmp8Preset.PLENOPTIC) {
-            width = 256;
-            height = 192;
-        } else if (effect == Wmp8Preset.BATTERY) {
-            height = Math.min(width, height);
-        }
-        active = new Scene(effect, preset, width, height, quality.legacyFps(Build.VERSION.SDK_INT, fps), refresh);
+        active = new Scene(effect, preset, width, height, VisualizerQuality.wmp8Fps(Build.VERSION.SDK_INT, fps), refresh);
         worker.post(active);
     }
 
@@ -113,7 +108,7 @@ final class Wmp8Visualizer extends View {
 
     private final class Scene implements Runnable {
         final Wmp8Preset family;
-        final int choice, width, height, limit;
+        final int choice, width, height, limit, softwareWidth, softwareHeight;
         final float hz;
         final VisualizerFrameCadence cadence = new VisualizerFrameCadence();
         final Runnable present = this::presentFrame;
@@ -122,14 +117,20 @@ final class Wmp8Visualizer extends View {
         int[] pixels;
         long lastPlaying;
         int sequence;
+        int slowFrames;
+        boolean shrinkBuffer;
+        int bitmapWidth, bitmapHeight;
         boolean visible;
         long deadline;
 
         Scene(Wmp8Preset family, int choice, int width, int height, int limit, float hz) {
             this.family = family;
             this.choice = choice;
-            this.width = width;
-            this.height = height;
+            softwareWidth = width;
+            softwareHeight = height;
+            boolean plenoptic = family == Wmp8Preset.PLENOPTIC;
+            this.width = plenoptic ? 256 : width;
+            this.height = plenoptic ? 192 : family == Wmp8Preset.BATTERY ? Math.min(width, height) : height;
             this.limit = limit;
             this.hz = hz;
         }
@@ -140,22 +141,42 @@ final class Wmp8Visualizer extends View {
         }
 
         private void render(boolean playing) {
+            // Keep the original effect on slow frames. Cadence handles missed deadlines.
             if (fallback == null && Build.VERSION.SDK_INT >= 18) {
                 try {
                     if (engine == null) {
                         engine = new Wmp8Engine(getContext().getAssets(), family, choice,
                                 width, height, limit, hz);
                     }
+                    if (active != this) return;
                     engine.render(playing ? pcm.snapshot() : null);
                     pixels = engine.pixels;
+                    bitmapWidth = width;
+                    bitmapHeight = height;
                     return;
                 } catch (IOException | RuntimeException | LinkageError failure) {
                     Log.w("Wmp8Visualizer", "Cannot render " + family + " preset " + choice, failure);
                     release();
                 }
             }
-            if (fallback == null) fallback = new Wmp8Renderer(family, choice, width, height);
-            if (playing) fallback.render(pcm.snapshot());
+            if (fallback == null || shrinkBuffer) {
+                bitmapWidth = shrinkBuffer ? Math.max(16, bitmapWidth * 3 / 4) : softwareWidth;
+                bitmapHeight = shrinkBuffer ? Math.max(16, bitmapHeight * 3 / 4) : softwareHeight;
+                slowFrames = 0;
+                shrinkBuffer = false;
+                cadence.reset();
+                fallback = new Wmp8Renderer(family, choice, bitmapWidth, bitmapHeight);
+            }
+            if (playing) {
+                long start = System.nanoTime();
+                fallback.render(pcm.snapshot());
+                if (Build.VERSION.SDK_INT <= 25 && Math.max(bitmapWidth, bitmapHeight) > 100
+                        && System.nanoTime() - start > 1_000_000_000L / limit) {
+                    shrinkBuffer = ++slowFrames >= 5;
+                } else {
+                    slowFrames = 0;
+                }
+            }
             pixels = playing ? fallback.pixels : null;
         }
 
@@ -182,8 +203,10 @@ final class Wmp8Visualizer extends View {
         private void presentFrame() {
             if (active != this) return;
             if (pixels != null) {
-                if (frame == null) frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                frame.setPixels(pixels, 0, width, 0, 0, width, height);
+                if (frame == null || frame.getWidth() != bitmapWidth || frame.getHeight() != bitmapHeight) {
+                    frame = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
+                }
+                frame.setPixels(pixels, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight);
                 renderedFrames++;
             } else {
                 frame = null;

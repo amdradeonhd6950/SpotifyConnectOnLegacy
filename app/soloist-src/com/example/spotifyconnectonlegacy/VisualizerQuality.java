@@ -46,6 +46,10 @@ enum VisualizerQuality {
         return Math.min(targetFps, this == STANDARD ? 17 : 30);
     }
 
+    static int wmp8Fps(int sdk, int targetFps) {
+        return sdk < 19 ? Math.min(targetFps, 30) : targetFps;
+    }
+
     static int[] frameLimits() {
         return FRAME_LIMITS.clone();
     }

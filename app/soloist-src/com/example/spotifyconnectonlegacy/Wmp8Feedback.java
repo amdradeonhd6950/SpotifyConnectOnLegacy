@@ -88,7 +88,7 @@ final class Wmp8Feedback {
     private final Wmp8Preset family;
     private final int choice;
     private final int[] source;
-    private final int[] previous;
+    private int[] previous;
     private final Random random = new Random();
     private final Particles particles;
     private int scene;
@@ -108,7 +108,7 @@ final class Wmp8Feedback {
         particles = family == Wmp8Preset.PLENOPTIC ? new Particles() : null;
     }
 
-    void render() {
+    void render(byte[] pcm) {
         int duration = family == Wmp8Preset.PLENOPTIC ? 45 : 180;
         if (frame == 0 || choice == 0 && frame >= duration) {
             int count = family.names.length - 1;
@@ -119,6 +119,8 @@ final class Wmp8Feedback {
             buildMap();
             if (particles != null) particles.reset();
         }
+        audio.read(pcm, family == Wmp8Preset.BATTERY
+                || (family == Wmp8Preset.PLENOPTIC && scene == 3));
         frame++;
         phase += .024 + .083 * audio.energy;
         int[] palette = family == Wmp8Preset.BATTERY ? BATTERY[scene - 1].colors : HUES;
@@ -205,14 +207,21 @@ final class Wmp8Feedback {
         }
     }
 
+    // Both inputs are opaque. Mask the low bits to keep RGB channels independent.
+    private static int average(int a, int b) {
+        return (a & b) + (((a ^ b) & 0xfefefe) >>> 1);
+    }
+
     private void feedback() {
         int[] pixels = raster.pixels;
-        System.arraycopy(pixels, 0, previous, 0, pixels.length);
+        raster.pixels = previous;
+        previous = pixels;
+        pixels = raster.pixels;
         for (int i = 0; i < pixels.length; i++) {
             int p = source[i];
-            int horizontal = mix(previous[p - 1], previous[p + 1], 128);
-            int vertical = mix(previous[p - w], previous[p + w], 128);
-            int blur = mix(horizontal, vertical, 128);
+            int horizontal = average(previous[p - 1], previous[p + 1]);
+            int vertical = average(previous[p - w], previous[p + w]);
+            int blur = average(horizontal, vertical);
             pixels[i] = mix(mix(previous[p], blur, 158), BLACK, 10);
         }
     }

@@ -407,16 +407,22 @@
                 advanceRandom(playing);
                 var result = "";
                 var pixels = surface.px;
-                for (var base = 0; base < pixels.length; base += 256) {
-                    var end = Math.min(base + 256, pixels.length);
-                    var n = 0;
-                    for (var i = base; i < end; i++) {
-                        var rgb = pixels[i];
-                        words[n++] = 4096 | ((rgb >>> 12) & 4095);
-                        words[n++] = 4096 | (rgb & 4095);
+                // Literal words are in 0x1000..0x1fff. A higher word prefixes a run
+                // of identical pixels, so flat backgrounds need only three words.
+                var n = 0;
+                for (var i = 0; i < pixels.length;) {
+                    var rgb = pixels[i++];
+                    var start = i;
+                    while (i < pixels.length && pixels[i] === rgb && i - start < 4094) i++;
+                    if (i > start) words[n++] = 8192 + i - start + 1;
+                    words[n++] = 4096 | ((rgb >>> 12) & 4095);
+                    words[n++] = 4096 | (rgb & 4095);
+                    if (n > 509) {
+                        result += String.fromCharCode.apply(null, words.subarray(0, n));
+                        n = 0;
                     }
-                    result += String.fromCharCode.apply(null, n === 512 ? words : words.subarray(0, n));
                 }
+                if (n) result += String.fromCharCode.apply(null, words.subarray(0, n));
                 return result;
             }
         };

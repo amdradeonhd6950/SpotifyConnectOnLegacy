@@ -8,7 +8,7 @@
 
 ARM 搭載の旧型 Android デバイスを Spotify Connect レシーバーにする非公式の実験的アプリです。Spotify Soloist を実行し、PulseAudio の PCM 出力を Android の `AudioTrack` に送ります。
 
-> **0.27 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
+> **0.29 Beta.** Legacy32 と Universal は、ARMv7 端末で Android 2.2（API 8）以降を対象とします。 Motorola RAZR XT910（Android 2.3、Linux 2.6.35）で Soloist の再生を確認しました。Android 2.2 の実機での再生は未検証です。Android 2.2 では API キーを手入力してください。
 
 ## ダウンロード
 
@@ -73,10 +73,14 @@ Git LFS をインストールしてリポジトリを複製し、プロジェク
 
 ## 更新履歴
 
-- 0.27 Beta – WMP 8 の全6系統のビジュアライザーがドック表示と単独表示で画面全体に広がります。Android 4.3 以降では QuickJS で従来の描画エンジンを実行します。古い端末やエンジンを利用できない環境では Java で描画するため、見た目が異なる場合があります。
+- 0.29 Beta – Android 4.3 以降では描画が遅れても同梱の WMP 8 オリジナルエフェクトを維持します。同色の連続する画素をまとめ、画質を保ったまま転送量を削減しました。Android 4.2 以前やエンジンのエラー時は Java で描画します。
 
 <details>
 <summary>以前のバージョンの変更を見る</summary>
+
+- 0.28 Beta – Android 4.4 以前では WMP 8 の描画に Java を使い、起動を高速化しました。Android 5.0～7.1 でも描画の遅れが続くと Java に切り替わります。一部の効果は見た目が変わる場合があります。
+
+- 0.27 Beta – WMP 8 の全6系統のビジュアライザーがドック表示と単独表示で画面全体に広がります。Android 4.3 以降では QuickJS で従来の描画エンジンを実行します。古い端末やエンジンを利用できない環境では Java で描画するため、見た目が異なる場合があります。
 
 - 0.26 Beta – Rhythm and Waves のドック画面では、アルバムアート、曲情報、再生ボタンを下部の青いパネルにまとめました。Bars and Waves は元の配置に戻しました。
 - Android 4.3 などの古い WebView で Bars and Waves が起動しない問題を修正しました。

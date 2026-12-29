@@ -10,12 +10,13 @@ final class Wmp8Renderer {
     static final int BLACK = 0xff000000;
     static final double TAU = 2 * Math.PI;
     final int width, height;
-    final int[] pixels;
+    int[] pixels;
     final Wmp8Audio audio = new Wmp8Audio();
     private final Wmp8Preset family;
     private final int preset;
     private final Bars bars;
     private final int[] spikes;
+    private final double[] spikeX, spikeY;
     private final Wmp8Feedback feedback;
     private final DotPlane plane;
 
@@ -27,7 +28,19 @@ final class Wmp8Renderer {
         pixels = new int[width * height];
         Arrays.fill(pixels, BLACK);
         bars = family == Wmp8Preset.BARS && preset != 3 ? new Bars() : null;
-        spikes = family == Wmp8Preset.SPIKES ? new int[512] : null;
+        if (family == Wmp8Preset.SPIKES) {
+            spikes = new int[512];
+            spikeX = new double[256];
+            spikeY = new double[256];
+            for (int i = 0; i < 256; i++) {
+                double angle = Math.PI * i / 256;
+                spikeX[i] = Math.cos(angle) * width / 256;
+                spikeY[i] = Math.sin(angle) * height / 256;
+            }
+        } else {
+            spikes = null;
+            spikeX = spikeY = null;
+        }
         plane = family == Wmp8Preset.DOT_PLANE || family == Wmp8Preset.BATTERY
                 ? new DotPlane() : null;
         feedback = family == Wmp8Preset.AMBIENCE || family == Wmp8Preset.BATTERY
@@ -35,11 +48,11 @@ final class Wmp8Renderer {
     }
 
     void render(byte[] pcm) {
-        audio.read(pcm, bars != null || plane != null || family == Wmp8Preset.PLENOPTIC);
         if (feedback != null) {
-            feedback.render();
+            feedback.render(pcm);
             return;
         }
+        audio.read(pcm, bars != null || plane != null);
         if (bars != null) {
             bars.draw();
             return;
@@ -151,8 +164,7 @@ final class Wmp8Renderer {
 
     private void drawSpikes() {
         for (int i = 0; i < 256; i++) {
-            double angle = Math.PI * i / 256;
-            double dx = Math.cos(angle) * width / 256, dy = Math.sin(angle) * height / 256;
+            double dx = spikeX[i], dy = spikeY[i];
             for (int ch = 0; ch < 2; ch++) {
                 int sample = ch == 0 ? audio.left[i] : audio.right[i];
                 int k = i + ch * 256;

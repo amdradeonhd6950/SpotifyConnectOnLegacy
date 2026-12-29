@@ -8,7 +8,7 @@
 
 这是一款非官方的实验性应用，可将 ARM Android 设备用作 Spotify Connect 接收器。应用运行 Spotify Soloist，并将 PulseAudio 的 PCM 输出传给 Android 的 `AudioTrack`。
 
-> **0.27 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
+> **0.29 Beta.** Legacy32 和 Universal 在 ARMv7 设备上的最低 SDK 均为 Android 2.2（API 8）。 已在 Motorola RAZR XT910（Android 2.3，Linux 2.6.35）上确认 Soloist 可以播放。Android 2.2 真机播放尚未验证，请在 Android 2.2 上手动输入 API 密钥。
 
 ## 下载
 
@@ -73,10 +73,14 @@
 
 ## 更新记录
 
-- 0.27 Beta – WMP 8 的六类可视化效果会铺满底座模式和纯可视化模式的画面。Android 4.3 及更高版本通过 QuickJS 运行原有的渲染器。旧设备或引擎不可用时会改用 Java 渲染，部分效果可能有所不同。
+- 0.29 Beta – Android 4.3 及以上版本即使出现掉帧也会保留内置的 WMP 8 原版效果。连续同色像素采用无损压缩，减少传输量。Android 4.2 及更早版本或引擎出错时使用 Java 渲染。
 
 <details>
 <summary>查看早期版本的更新记录</summary>
+
+- 0.28 Beta – Android 4.4 及更早版本直接使用 Java 绘制 WMP 8 效果以加快启动。Android 5.0–7.1 在连续多帧渲染超时时切换到 Java。部分效果的外观可能会有所不同。
+
+- 0.27 Beta – WMP 8 的六类可视化效果会铺满底座模式和纯可视化模式的画面。Android 4.3 及更高版本通过 QuickJS 运行原有的渲染器。旧设备或引擎不可用时会改用 Java 渲染，部分效果可能有所不同。
 
 - 0.26 Beta – Rhythm and Waves 在底座画面底部的蓝色面板中显示专辑封面、曲目信息和播放控件。Bars and Waves 已恢复原有布局。
 - 修复了 Bars and Waves 在 Android 4.3 等系统的旧版 WebView 上无法启动的问题。

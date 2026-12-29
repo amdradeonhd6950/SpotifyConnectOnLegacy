@@ -1276,7 +1276,7 @@ public class SoloistMainActivity extends Activity {
                 String message = tr(R.string.graphics_result,
                         frames, fps, tr(quality.label), targetFps);
                 if (sdk < 19) {
-                    int legacyFps = quality.legacyFps(sdk, targetFps);
+                    int legacyFps = VisualizerQuality.wmp8Fps(sdk, targetFps);
                     message += "\n" + tr(R.string.graphics_wmp_target, legacyFps);
                 }
                 result.setText(message);
